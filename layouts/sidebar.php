@@ -757,6 +757,13 @@ $sidebarBranding = appBranding($pdo ?? null);
 
             <?php endif; ?>
 
+            <?php if ($sidebarPermissionService->isAdministrator($currentUser)
+                || ($sidebarDepartment === 'Manager' && $sidebarPermissionService->hasPermission('view_manager_payroll', $currentUser))): ?>
+                <li>
+                    <a href="<?= e($baseUrl) ?>/modules/manager/payroll.php">Manager Payroll</a>
+                </li>
+            <?php endif; ?>
+
             <?php if ($canAccessReportsSidebar): ?>
 
                 <li>

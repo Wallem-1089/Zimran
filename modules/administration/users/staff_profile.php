@@ -185,6 +185,9 @@ require_once __DIR__ . '/../../../layouts/sidebar.php';
                 <label>Salary Bank Account No.
                     <input name="salary_bank_account_no" value="<?= e($value('salary_bank_account_no')) ?>">
                 </label>
+                <label>Salary
+                    <input name="salary" type="number" min="0" step="0.01" value="<?= e($value('salary')) ?>" placeholder="Enter staff salary">
+                </label>
             </div>
 
             <h3>Next of Kin</h3>

@@ -39,7 +39,16 @@ if (!$patient) {
     exit('Patient not found.');
 }
 
+$prescriptionBillableItemIds = $pharmacyService->billableItemIdsForPrescription($prescriptionId);
 $inventoryItems = pharmacyInventoryOptions($storeService, $permissionService, $currentUser);
+$inventoryItems = array_values(array_filter(
+    $inventoryItems,
+    static fn (array $item): bool => in_array(
+        (int)($item['billable_item_id'] ?? 0),
+        $prescriptionBillableItemIds,
+        true
+    )
+));
 foreach ($inventoryItems as &$inventoryItem) {
     $balance = $storeService->getDepartmentBalance((int)$inventoryItem['id'], pharmacyDepartmentId($pdo), $currentUser);
     $inventoryItem['pharmacy_stock_available'] = (float)($balance['quantity'] ?? 0);

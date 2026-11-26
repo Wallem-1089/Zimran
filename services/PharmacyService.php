@@ -282,6 +282,28 @@ class PharmacyService
         return $row;
     }
 
+    public function billableItemIdsForPrescription(int $prescriptionId): array
+    {
+        if ($prescriptionId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->pdo->prepare('
+            SELECT DISTINCT suggested_billable_item_id
+            FROM billing_requests
+            WHERE source_module = \'Pharmacy\'
+              AND source_record_id = :source_record_id
+              AND suggested_billable_item_id IS NOT NULL
+              AND status <> \'Cancelled\'
+        ');
+        $stmt->execute([':source_record_id' => $prescriptionId]);
+
+        return array_values(array_filter(array_map(
+            static fn (mixed $value): int => (int)$value,
+            $stmt->fetchAll(PDO::FETCH_COLUMN)
+        )));
+    }
+
     public function listByVisit(int $visitId, ?array $user = null): array
     {
         if ($visitId <= 0) {
@@ -552,6 +574,17 @@ class PharmacyService
             if ($inventoryItem === null) {
                 $this->rollback();
                 return $this->failure(['A linked inventory item is required before dispensing.']);
+            }
+
+            $billableItemIds = $this->billableItemIdsForPrescription($prescriptionId);
+            $inventoryBillableItemId = (int)($inventoryItem['billable_item_id'] ?? 0);
+            if ($billableItemIds === [] || $inventoryBillableItemId <= 0
+                || !in_array($inventoryBillableItemId, $billableItemIds, true)
+            ) {
+                $this->rollback();
+                return $this->failure([
+                    'The selected inventory item does not match the billable item on this prescription.'
+                ]);
             }
 
             $prescribedQuantity = $this->wholeQuantity($current['quantity'] ?? 0);
