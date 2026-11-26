@@ -66,6 +66,35 @@ require __DIR__ . '/../../layouts/sidebar.php';
             <div class="summary-item"><span class="summary-label">Outstanding Balance</span> <span class="summary-value"><?= e(number_format((float)$report['outstanding_balance'], 2)) ?></span></div>
         </div>
     </div>
+    <div class="card">
+        <h3>Encounter Billing Details</h3>
+        <?php if (empty($report['rows'])): ?>
+            <p class="text-muted">No encounter billing records found for this period.</p>
+        <?php else: ?>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead><tr><th>Patient</th><th>Hospital Number</th><th>Encounter</th><th>Invoice</th><th>Billings</th><th>Invoice Total</th><th>Paid</th><th>Paid in Period</th><th>Balance</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                    <?php foreach ($report['rows'] as $row): ?>
+                        <tr>
+                            <td><?= e((string)$row['patient_name']) ?></td>
+                            <td><?= e((string)$row['hospital_number']) ?></td>
+                            <td><?= e((string)$row['visit_number']) ?></td>
+                            <td><?= e((string)$row['invoice_number']) ?></td>
+                            <td><?= e((string)$row['billing_items']) ?></td>
+                            <td><?= e(number_format((float)$row['total_amount'], 2)) ?></td>
+                            <td><?= e(number_format((float)$row['amount_paid'], 2)) ?></td>
+                            <td><?= e(number_format((float)$row['payments_in_period'], 2)) ?></td>
+                            <td><?= e(number_format((float)$row['balance_due'], 2)) ?></td>
+                            <td><?= e((string)$row['invoice_status']) ?></td>
+                            <td><a class="btn-secondary btn-sm" href="../billing/view.php?visit=<?= (int)$row['visit_id'] ?>">Billing</a></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
 </main>
 <?php require __DIR__ . '/../../layouts/footer.php'; ?>
 </div>

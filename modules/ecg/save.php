@@ -37,7 +37,8 @@ if (!($result['success'] ?? false)) {
     exit;
 }
 
-$_SESSION['success_message'] = 'ECG request saved.';
+$_SESSION['success_message'] = count((array)($result['ecg_request_ids'] ?? [])) > 1
+    ? count((array)$result['ecg_request_ids']) . ' ECG requests saved. Each billable item is now a separate worklist item.'
+    : 'ECG request saved.';
 header('Location: view.php?id=' . (int)$result['ecg_request_id']);
 exit;
-

@@ -37,7 +37,7 @@ $laboratoryRequest['request_source'] = $requestSource;
 unset($_SESSION['old_laboratory_request']);
 
 $existingRequests = $laboratoryService->listByVisit($visitId, $currentUser);
-$billableItemOptions = hmsBillableItemOptions($pdo, hmsDepartmentIdByName($pdo, ['Laboratory']), ['service']);
+$billableItemOptions = hmsBillableItemOptions($pdo, hmsDepartmentIdByName($pdo, ['Laboratory']), ['service'], false);
 $pageTitle = 'Create Laboratory Request';
 $moduleStylesheet = '/modules/visits/assets/visits.css';
 
@@ -89,7 +89,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                 <?php foreach ($existingRequests as $request): ?>
                     <li>
                         <a href="view.php?id=<?= (int)$request['id'] ?>">#<?= (int)$request['id'] ?></a>
-                        — <?= e((string)$request['tests_requested']) ?>
+                        — <?= e((string)($request['requested_test_display'] ?? $request['tests_requested'] ?? 'Not specified')) ?>
                         (<?= e((string)$request['status']) ?>)
                     </li>
                 <?php endforeach; ?>

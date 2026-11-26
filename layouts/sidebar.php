@@ -27,6 +27,8 @@ $canAccessDepartmentSwitchSidebar = false;
 $canAccessDepartmentWorklistSidebar = false;
 $canAccessEmergencyWorklistSidebar = false;
 $canAccessEmergencySidebar = false;
+$canAccessStaffManagementSidebar = false;
+$sidebarStaffOnly = false;
 $sidebarStockRequestOnly = false;
 $sidebarIsPharmacyDepartment = false;
 $departmentWorklistCount = 0;
@@ -50,6 +52,8 @@ if ($currentUser && isset($pdo)) {
     );
     $sidebarIsAdmin = $sidebarPermissionService->isAdministrator($currentUser);
     $sidebarIsAdministrationUser = $sidebarPermissionService->isAdministrationUser($currentUser);
+    $sidebarStaffOnly = in_array($sidebarRole, ['HR Officer', 'Manager'], true)
+        || in_array($sidebarDepartment, ['HR', 'Manager'], true);
     $sidebarStockRequestOnly = !$sidebarIsAdmin
         && (
             $sidebarRole === 'Orderly'
@@ -128,7 +132,10 @@ if ($currentUser && isset($pdo)) {
         && $sidebarOwnsDepartmentModule(['Accountant', 'Accounts', 'Pharmacist'], ['Accounts', 'Pharmacy']);
 
     $canAccessStoreSidebar = $sidebarCan('view_inventory')
-        && $sidebarOwnsDepartmentModule(['Store Officer', 'Pharmacist'], ['Store', 'Pharmacy']);
+        && (
+            $sidebarOwnsDepartmentModule(['Store Officer', 'Pharmacist'], ['Store', 'Pharmacy'])
+            || $sidebarOwnsDepartmentModule(['Manager'], ['Manager'])
+        );
 
     $canAccessStockRequestsSidebar = (
         $sidebarCan('view_stock_requests')
@@ -169,8 +176,8 @@ if ($currentUser && isset($pdo)) {
 
     $canAccessAdmissionsSidebar = $sidebarCan('view_admissions')
         && $sidebarOwnsDepartmentModule(
-            ['Receptionist', 'Records Officer', 'Doctor', 'Nurse'],
-            ['Reception', 'Records', 'Doctor', 'Nursing']
+            ['Receptionist', 'Records Officer', 'Doctor', 'Nurse', 'Manager'],
+            ['Reception', 'Records', 'Doctor', 'Nursing', 'Manager']
         );
 
     $canAccessPharmacySidebar = $sidebarCan('view_pharmacy')
@@ -201,9 +208,18 @@ if ($currentUser && isset($pdo)) {
                 $sidebarCan('view_reports')
                 || $sidebarCan('view_clinical_reports')
             )
+        )
+        || (
+            $sidebarDepartmentIn(['Manager'])
+            && (
+                $sidebarCan('view_reports')
+                || $sidebarCan('view_financial_reports')
+                || $sidebarCan('view_inventory_reports')
+            )
         );
 
     $canAccessFamilyCardsSidebar = $sidebarCan('manage_family_cards');
+    $canAccessStaffManagementSidebar = $sidebarPermissionService->canViewStaffRecords($currentUser);
 
     $sidebarDepartmentId = (int)(
         $currentUser['active_department_id']
@@ -414,7 +430,7 @@ $sidebarBranding = appBranding($pdo ?? null);
 
             </li>
 
-            <?php if (!$sidebarStockRequestOnly): ?>
+            <?php if (!$sidebarStockRequestOnly && !$sidebarStaffOnly): ?>
 
             <li>
 
@@ -705,6 +721,39 @@ $sidebarBranding = appBranding($pdo ?? null);
                     </a>
 
                 </li>
+
+            <?php endif; ?>
+
+            <?php if ($canAccessStaffManagementSidebar): ?>
+
+                <li>
+
+                    <a href="<?= e($baseUrl) ?>/modules/hr/index.php">
+
+                        <?= $sidebarDepartment === 'HR' ? 'Human Resources' : 'Staff Management' ?>
+
+                    </a>
+
+                </li>
+
+                <?php
+                $hrSidebarModules = [
+                    'attendance' => ['view_staff_attendance', 'Attendance'],
+                    'leave' => ['approve_leave', 'Leave Management'],
+                    'payroll' => ['manage_payroll_benefits', 'Payroll and Benefits'],
+                    'recruitment' => ['manage_recruitment', 'Recruitment'],
+                    'training' => ['manage_training', 'Training'],
+                    'appraisal' => ['manage_performance_appraisal', 'Performance Appraisal'],
+                    'discipline' => ['manage_discipline', 'Discipline and Complaints'],
+                    'budgets' => ['approve_budgets', 'Budget Approval'],
+                    'promotion' => ['approve_staff_promotion', 'Promotion Approval'],
+                    'transfer' => ['approve_staff_transfer', 'Transfer Approval'],
+                ];
+                foreach ($hrSidebarModules as $hrModuleKey => [$hrModulePermission, $hrModuleLabel]):
+                    if (!$sidebarPermissionService->hasPermission($hrModulePermission, $currentUser)) continue;
+                ?>
+                    <li class="sidebar-subitem"><a href="<?= e($baseUrl) ?>/modules/hr/operations.php?module=<?= e($hrModuleKey) ?>"><?= e($hrModuleLabel) ?></a></li>
+                <?php endforeach; ?>
 
             <?php endif; ?>
 

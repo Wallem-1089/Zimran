@@ -30,6 +30,12 @@ if (!$patient) {
 }
 
 $result = $laboratoryService->getResult($requestId, $currentUser);
+$resultTemplate = LaboratoryResultTemplateService::forBillableItem($request['billable_item_code'] ?? null, $request['billable_item_name'] ?? null);
+$structuredValues = [];
+if ($result && !empty($result['structured_result'])) {
+    $decoded = json_decode((string)$result['structured_result'], true);
+    $structuredValues = is_array($decoded) ? $decoded : [];
+}
 $diagnosticAttachments = $diagnosticAttachmentService->listForSource('Laboratory', $requestId, $currentUser);
 $billingGate = new ClinicalBillingGateService($pdo);
 $billingClearance = $billingGate->status('Laboratory', $requestId, (int)$request['visit_id'], $currentUser);
@@ -95,12 +101,29 @@ require __DIR__ . '/../../layouts/sidebar.php';
             <div class="summary-item"><span class="summary-label">Requested By</span> <span class="summary-value"><?= e((string)($request['requested_by_name'] ?? '-')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Requested</span> <span class="summary-value"><?= e((string)($request['created_at'] ?? '-')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Department</span> <span class="summary-value"><?= e((string)($request['department_name'] ?? '-')) ?></span></div>
+            <div class="summary-item"><span class="summary-label">Billable Items</span> <span class="summary-value">
+                <?php if (!empty($request['billable_items_display'])): ?>
+                    <?= e((string)$request['billable_items_display']) ?>
+                <?php elseif (!empty($request['billable_item_name'])): ?>
+                    <?= e(trim((string)($request['billable_item_code'] ?? '') . ' - ' . (string)$request['billable_item_name'])) ?>
+                    (₦<?= e(number_format((float)($request['billable_item_price'] ?? 0), 2)) ?>)
+                <?php else: ?>
+                    <span class="text-muted">Not selected</span>
+                <?php endif; ?>
+            </span></div>
+            <div class="summary-item"><span class="summary-label">Test Requested</span> <span class="summary-value"><?php if (trim((string)($request['tests_requested'] ?? '')) !== ''): ?><?php hmsRenderNarrative((string)$request['tests_requested']); ?><?php elseif (!empty($request['requested_test_display'])): ?><?= e((string)$request['requested_test_display']) ?><?php else: ?>-<?php endif; ?></span></div>
         </div>
     </div>
 
     <div class="card">
         <h3>Tests Requested</h3>
-        <p><?php hmsRenderNarrative((string)$request['tests_requested']); ?></p>
+        <?php if (trim((string)($request['tests_requested'] ?? '')) !== ''): ?>
+            <p><?php hmsRenderNarrative((string)$request['tests_requested']); ?></p>
+        <?php elseif (trim((string)($request['billable_item_name'] ?? '')) !== ''): ?>
+            <p><?= e((string)$request['billable_item_name']) ?></p>
+        <?php else: ?>
+            <p class="text-muted">No test specified.</p>
+        <?php endif; ?>
     </div>
 
     <div class="card">
@@ -164,6 +187,12 @@ require __DIR__ . '/../../layouts/sidebar.php';
                 <p class="text-muted">No interpretation recorded.</p>
             <?php else: ?>
                 <p><?php hmsRenderNarrative((string)$result['interpretation']); ?></p>
+            <?php endif; ?>
+            <?php if ($resultTemplate && $structuredValues !== []): ?>
+                <h4><?= e($resultTemplate['title']) ?> Fields</h4>
+                <div class="table-responsive"><table class="summary-table"><thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Reference</th></tr></thead><tbody>
+                <?php foreach ($resultTemplate['fields'] as $field): ?><tr><td><?= e($field['label']) ?></td><td><?= nl2br(e((string)($structuredValues[$field['key']] ?? ''))) ?></td><td><?= e($field['unit']) ?></td><td><?= e((string)($field['reference'] ?? '')) ?></td></tr><?php endforeach; ?>
+                </tbody></table></div>
             <?php endif; ?>
         <?php endif; ?>
     </div>

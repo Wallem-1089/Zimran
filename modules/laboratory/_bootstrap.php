@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../config/helpers.php';
 require_once __DIR__ . '/../../services/AuditService.php';
 require_once __DIR__ . '/../../services/DiagnosticAttachmentService.php';
 require_once __DIR__ . '/../../services/LaboratoryService.php';
+require_once __DIR__ . '/../../services/LaboratoryResultTemplateService.php';
 require_once __DIR__ . '/../../services/PatientService.php';
 require_once __DIR__ . '/../../services/PermissionService.php';
 require_once __DIR__ . '/../../services/VisitService.php';

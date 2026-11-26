@@ -734,6 +734,11 @@ class BillingService
             $reference = trim((string)($data['reference'] ?? ''));
             $notes = trim((string)($data['notes'] ?? ''));
 
+            if (!preg_match('/^\d{5}$/', $reference)) {
+                $this->rollback();
+                return $this->failure(['Payment reference must be exactly 5 digits.']);
+            }
+
             if ($amount <= 0) {
                 $this->rollback();
                 return $this->failure(['Payment amount must be greater than zero.']);
@@ -1997,7 +2002,16 @@ class BillingService
                 OR d.department_name LIKE :billing_search_department
                 OR br.description LIKE :billing_search_description
                 OR bi.item_name LIKE :billing_search_item_name
-                OR bi.item_code LIKE :billing_search_item_code)';
+                OR bi.item_code LIKE :billing_search_item_code
+                OR EXISTS (
+                    SELECT 1
+                    FROM patient_charges ref_pc
+                    INNER JOIN invoices ref_i ON ref_i.visit_id = ref_pc.visit_id
+                    INNER JOIN payments ref_p ON ref_p.invoice_id = ref_i.id
+                    WHERE ref_pc.id = br.patient_charge_id
+                      AND (ref_i.invoice_number LIKE :billing_search_invoice
+                           OR ref_p.reference LIKE :billing_search_reference)
+                ))';
             $params[':billing_search_patient'] = $searchLike;
             $params[':billing_search_hospital'] = $searchLike;
             $params[':billing_search_visit'] = $searchLike;
@@ -2005,6 +2019,8 @@ class BillingService
             $params[':billing_search_description'] = $searchLike;
             $params[':billing_search_item_name'] = $searchLike;
             $params[':billing_search_item_code'] = $searchLike;
+            $params[':billing_search_invoice'] = $searchLike;
+            $params[':billing_search_reference'] = $searchLike;
         }
 
         if (!empty($filters['patient_name'])) {
@@ -2020,6 +2036,21 @@ class BillingService
         if (!empty($filters['visit_number'])) {
             $where[] = 'v.visit_number LIKE :visit_number';
             $params[':visit_number'] = '%' . trim((string)$filters['visit_number']) . '%';
+        }
+
+        if (!empty($filters['reference'])) {
+            $where[] = 'EXISTS (
+                SELECT 1
+                FROM patient_charges ref_pc_filter
+                INNER JOIN invoices ref_i_filter ON ref_i_filter.visit_id = ref_pc_filter.visit_id
+                INNER JOIN payments ref_p_filter ON ref_p_filter.invoice_id = ref_i_filter.id
+                WHERE ref_pc_filter.id = br.patient_charge_id
+                  AND (ref_i_filter.invoice_number LIKE :payment_reference_invoice
+                       OR ref_p_filter.reference LIKE :payment_reference_value)
+            )';
+            $referenceLike = '%' . trim((string)$filters['reference']) . '%';
+            $params[':payment_reference_invoice'] = $referenceLike;
+            $params[':payment_reference_value'] = $referenceLike;
         }
 
         return [

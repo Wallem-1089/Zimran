@@ -8,6 +8,18 @@ if (!isset($visit, $patient)) {
 
 $latest = $latestLaboratoryRequest ?? null;
 $result = $latestLaboratoryResult ?? null;
+$uncompletedRequests = array_values(array_filter(
+    $laboratoryRequests ?? [],
+    static fn (array $request): bool => !in_array(
+        (string)($request['status'] ?? ''),
+        ['Completed', 'Cancelled'],
+        true
+    )
+));
+$otherUncompletedRequests = array_values(array_filter(
+    $uncompletedRequests,
+    static fn (array $request): bool => (int)($request['id'] ?? 0) !== (int)($latest['id'] ?? 0)
+));
 $isClosedEncounter = in_array((string)($visit['visit_status'] ?? ''), ['Completed', 'Cancelled'], true);
 $requestSource = $laboratoryRequestSource ?? 'Clinical';
 ?>
@@ -74,11 +86,19 @@ $requestSource = $laboratoryRequestSource ?? 'Clinical';
                 </p>
             <?php endif; ?>
         </div>
-    <?php else: ?>
+        <?php else: ?>
         <div class="card">
             <h3>Latest Request</h3>
             <div class="summary-grid">
-                <div class="summary-item"><span class="summary-label">Tests Requested</span> <span class="summary-value"><?= e((string)$latest['tests_requested']) ?></span></div>
+                <div class="summary-item"><span class="summary-label">Tests Requested</span> <span class="summary-value"><?= e((string)($latest['requested_test_display'] ?? $latest['tests_requested'] ?? 'Not specified')) ?></span></div>
+                <div class="summary-item"><span class="summary-label">Billable Item</span> <span class="summary-value">
+                    <?php if (!empty($latest['billable_item_name'])): ?>
+                        <?= e(trim((string)($latest['billable_item_code'] ?? '') . ' - ' . (string)$latest['billable_item_name'])) ?>
+                        (₦<?= e(number_format((float)($latest['billable_item_price'] ?? 0), 2)) ?>)
+                    <?php else: ?>
+                        <span class="text-muted">Not selected</span>
+                    <?php endif; ?>
+                </span></div>
                 <div class="summary-item"><span class="summary-label">Request Source</span> <span class="summary-value"><?= e((string)$latest['request_source']) ?></span></div>
                 <div class="summary-item"><span class="summary-label">Priority</span> <span class="summary-value"><?= e((string)$latest['priority']) ?></span></div>
                 <div class="summary-item"><span class="summary-label">Result Status</span> <span class="summary-value"><?= e((string)($latest['result_status'] ?? 'Pending')) ?></span></div>
@@ -122,6 +142,58 @@ $requestSource = $laboratoryRequestSource ?? 'Clinical';
         <?php else: ?>
             <div class="card">
                 <p class="text-muted">No laboratory result recorded.</p>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($otherUncompletedRequests !== []): ?>
+            <div class="card">
+                <h3>Other Uncompleted Laboratory Requests</h3>
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Test Requested</th>
+                                <th>Billable Item</th>
+                                <th>Priority</th>
+                                <th>Status</th>
+                                <th>Requested</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($otherUncompletedRequests as $request): ?>
+                                <tr>
+                                    <td><?= e((string)($request['requested_test_display'] ?? $request['tests_requested'] ?? 'Not specified')) ?></td>
+                                    <td>
+                                        <?php if (!empty($request['billable_item_name'])): ?>
+                                            <?= e(trim((string)($request['billable_item_code'] ?? '') . ' - ' . (string)$request['billable_item_name'])) ?>
+                                        <?php else: ?>
+                                            <span class="text-muted">Not selected</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td><?= e((string)($request['priority'] ?? '-')) ?></td>
+                                    <td><?= e((string)($request['status'] ?? '-')) ?></td>
+                                    <td><?= e((string)($request['created_at'] ?? '-')) ?></td>
+                                    <td>
+                                        <div class="form-actions">
+                                            <a href="../laboratory/view.php?id=<?= (int)$request['id'] ?>" class="btn-secondary btn-sm">View</a>
+                                            <?php if (!$isClosedEncounter && ($canEnterLaboratoryResult || $canEditLaboratoryResult)): ?>
+                                                <a href="../laboratory/result.php?id=<?= (int)$request['id'] ?>" class="btn-primary btn-sm">Enter Result</a>
+                                            <?php endif; ?>
+                                            <?php if (!$isClosedEncounter && $canCompleteLaboratoryRequest): ?>
+                                                <form method="post" action="../laboratory/complete.php">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="id" value="<?= (int)$request['id'] ?>">
+                                                    <button type="submit" class="btn-secondary btn-sm">Complete</button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         <?php endif; ?>
     <?php endif; ?>

@@ -35,6 +35,14 @@ $patientService = new PatientService($pdo);
 $permissionService = new PermissionService($pdo);
 $registrationBillingService = new PatientRegistrationBillingService($pdo);
 
+if (!$permissionService->canAccessPatientDirectory($currentUser)) {
+    securityFailure(
+        'Patient profile access is not available for this staff role.',
+        null,
+        'PATIENT_PROFILE_ACCESS_DENIED'
+    );
+}
+
 $patient = $patientService->getPatientById($id);
 
 if (!$patient) {

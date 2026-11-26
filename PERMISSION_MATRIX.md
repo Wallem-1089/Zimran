@@ -710,6 +710,28 @@ POP sidebar/worklist access is POP-department-owned. Other clinical users may
 view POP records through the Encounter Workspace or patient-specific context
 where they have permission, but they do not browse the full POP worklist.
 
+## HR and Manager operational modules
+
+The HR/Manager workspace is available at `modules/hr/operations.php` and is
+permission-gated per section. Migration 104 adds the operational record tables.
+
+| Module | Permission | Scope |
+| --- | --- | --- |
+| Attendance and duty roster | `view_staff_attendance` | View staff attendance records |
+| Leave management | `approve_leave` | Record and approve/reject leave |
+| Payroll and benefits | `manage_payroll_benefits` | Record payroll and benefits |
+| Recruitment | `manage_recruitment` | Record applications and recruitment status |
+| Training | `manage_training` | Schedule training and record attendance |
+| Performance appraisal | `manage_performance_appraisal` | Record appraisals and recommendations |
+| Discipline and complaints | `manage_discipline` | Record and update staff cases |
+| Budget approval | `approve_budgets` | Record and approve budget requests |
+| Promotion approval | `approve_staff_promotion` | Record and approve staff promotions |
+| Transfer approval | `approve_staff_transfer` | Record and approve staff transfers |
+
+Every module checks the permission on the server before loading or mutating
+records. HR and Manager users do not gain patient clinical access from these
+modules.
+
 ## Super Administrator vs System Administrator
 
 | Capability | Super Administrator | System Administrator |

@@ -755,7 +755,6 @@ class StoreService
             LEFT JOIN departments d ON d.id = dsb.department_id
         ';
 
-        $params = [];
         if ($where !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
@@ -849,8 +848,9 @@ class StoreService
             }
         }
         if ($departmentId > 0) {
-            $where[] = '(st.from_department_id = :department_id OR st.to_department_id = :department_id)';
-            $params[':department_id'] = $departmentId;
+            $where[] = '(st.from_department_id = :ledger_from_department_id OR st.to_department_id = :ledger_to_department_id)';
+            $params[':ledger_from_department_id'] = $departmentId;
+            $params[':ledger_to_department_id'] = $departmentId;
         }
 
         $transactionType = trim((string)($filters['transaction_type'] ?? ''));

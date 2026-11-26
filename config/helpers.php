@@ -980,13 +980,15 @@ function hmsRenderConfiguredValues(array $values): void
     echo '</div>';
 }
 
-function hmsBillableItemOptions(PDO $pdo, ?int $departmentId = null, ?array $itemTypes = null): array
+function hmsBillableItemOptions(PDO $pdo, ?int $departmentId = null, ?array $itemTypes = null, bool $includeGlobalItems = true): array
 {
     try {
         $where = ['is_active = 1'];
         $params = [];
         if ($departmentId !== null && $departmentId > 0) {
-            $where[] = '(department_id = :department_id OR department_id IS NULL)';
+            $where[] = $includeGlobalItems
+                ? '(department_id = :department_id OR department_id IS NULL)'
+                : 'department_id = :department_id';
             $params[':department_id'] = $departmentId;
         }
         if ($itemTypes !== null && $itemTypes !== []) {

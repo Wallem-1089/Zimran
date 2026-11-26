@@ -190,7 +190,9 @@ class ClinicalBillingGateService
             'bi.is_active = 1',
         ];
         if ($departmentId !== null && $departmentId > 0) {
-            $where[] = '(bi.department_id = :request_department_id OR bi.department_id IS NULL)';
+            $where[] = strtolower(trim($sourceModule)) === 'laboratory'
+                ? 'bi.department_id = :request_department_id'
+                : '(bi.department_id = :request_department_id OR bi.department_id IS NULL)';
             $params[':request_department_id'] = $departmentId;
         }
 

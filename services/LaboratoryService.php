@@ -57,69 +57,52 @@ class LaboratoryService
                 return $this->failure($errors);
             }
 
-            $stmt = $this->pdo->prepare('
-                INSERT INTO laboratory_requests (
-                    visit_id, patient_id, requested_by, department_id,
-                    request_source, tests_requested, clinical_information,
-                    priority, status, created_at, updated_at
-                ) VALUES (
-                    :visit_id, :patient_id, :requested_by, :department_id,
-                    :request_source, :tests_requested, :clinical_information,
-                    :priority, \'Requested\', NOW(), NOW()
-                )
-            ');
-            $stmt->execute([
-                ':visit_id' => (int)$visit['id'],
-                ':patient_id' => (int)$visit['patient_id'],
-                ':requested_by' => (int)$user['id'],
-                ':department_id' => $departmentId,
-                ':request_source' => $source,
-                ':tests_requested' => $testsRequested,
-                ':clinical_information' => $clinicalInformation,
-                ':priority' => $priority,
-            ]);
-            $requestId = (int)$this->pdo->lastInsertId();
+            $requestIds = [];
+            $workItemBillableIds = $suggestedBillableItemIds !== [] ? $suggestedBillableItemIds : [null];
+            foreach ($workItemBillableIds as $billableItemId) {
+                $stmt = $this->pdo->prepare('
+                    INSERT INTO laboratory_requests (
+                        visit_id, patient_id, requested_by, department_id,
+                        request_source, tests_requested, clinical_information,
+                        priority, status, created_at, updated_at
+                    ) VALUES (
+                        :visit_id, :patient_id, :requested_by, :department_id,
+                        :request_source, :tests_requested, :clinical_information,
+                        :priority, \'Requested\', NOW(), NOW()
+                    )
+                ');
+                $stmt->execute([
+                    ':visit_id' => (int)$visit['id'], ':patient_id' => (int)$visit['patient_id'],
+                    ':requested_by' => (int)$user['id'], ':department_id' => $departmentId,
+                    ':request_source' => $source, ':tests_requested' => $testsRequested,
+                    ':clinical_information' => $clinicalInformation, ':priority' => $priority,
+                ]);
+                $requestId = (int)$this->pdo->lastInsertId();
+                $requestIds[] = $requestId;
 
-            $billingTask = $this->billingGateService->ensureBillingRequest(
-                'Laboratory',
-                $requestId,
-                (int)$visit['id'],
-                (int)$visit['patient_id'],
-                (int)$user['id'],
-                'Laboratory: ' . $testsRequested,
-                $departmentId,
-                $suggestedBillableItemIds
-            );
-            if (($billingTask['success'] ?? false) !== true) {
-                $this->rollback();
-                return $this->failure($billingTask['errors'] ?? ['Unable to create Accounts billing task.']);
-            }
-
-            if (!$this->audit(
-                'LABORATORY_REQUEST_CREATED',
-                $visit,
-                $user,
-                'Created laboratory request #' . $requestId . '.'
-            )) {
-                throw new RuntimeException('Unable to audit laboratory request creation.');
-            }
-
-            if (!$this->event(
-                (int)$visit['id'],
-                'LABORATORY_REQUESTED',
-                'Laboratory Request Created',
-                'Laboratory request created.',
-                $visit,
-                $user
-            )) {
-                throw new RuntimeException('Unable to record laboratory request event.');
+                $billingTask = $this->billingGateService->ensureBillingRequest(
+                    'Laboratory', $requestId, (int)$visit['id'], (int)$visit['patient_id'],
+                    (int)$user['id'], 'Laboratory: ' . $testsRequested, $departmentId,
+                    $billableItemId === null ? [] : [$billableItemId]
+                );
+                if (($billingTask['success'] ?? false) !== true) {
+                    $this->rollback();
+                    return $this->failure($billingTask['errors'] ?? ['Unable to create Accounts billing task.']);
+                }
+                if (!$this->audit('LABORATORY_REQUEST_CREATED', $visit, $user, 'Created laboratory request #' . $requestId . '.')) {
+                    throw new RuntimeException('Unable to audit laboratory request creation.');
+                }
+                if (!$this->event((int)$visit['id'], 'LABORATORY_REQUESTED', 'Laboratory Request Created', 'Laboratory request created.', $visit, $user)) {
+                    throw new RuntimeException('Unable to record laboratory request event.');
+                }
             }
 
             $this->pdo->commit();
 
             return [
                 'success' => true,
-                'laboratory_request_id' => $requestId,
+                'laboratory_request_id' => $requestIds[0] ?? 0,
+                'laboratory_request_ids' => $requestIds,
                 'visit_id' => (int)$visit['id'],
                 'patient_id' => (int)$visit['patient_id'],
                 'errors' => [],
@@ -213,7 +196,7 @@ class LaboratoryService
     public function getResult(int $requestId, ?array $user = null): ?array
     {
         $stmt = $this->pdo->prepare('
-            SELECT lr.*, lres.id AS result_id, lres.sample_taken, lres.findings, lres.result, lres.interpretation,
+            SELECT lr.*, lres.id AS result_id, lres.sample_taken, lres.findings, lres.structured_result, lres.result, lres.interpretation,
                    lres.performed_by, lres.completed_by, lres.created_at AS result_created_at,
                    lres.updated_at AS result_updated_at, lres.completed_at AS result_completed_at,
                    CONCAT(performed.first_name, " ", performed.last_name) AS performed_by_name,
@@ -366,6 +349,21 @@ class LaboratoryService
             $findings = $this->nullableText($data['findings'] ?? null);
             $resultText = trim((string)($data['result'] ?? ''));
             $interpretation = $this->nullableText($data['interpretation'] ?? null);
+            $structuredFields = is_array($data['result_fields'] ?? null) ? $data['result_fields'] : [];
+            $structuredFields = array_filter(
+                array_map(static fn(mixed $value): string => trim((string)$value), $structuredFields),
+                static fn(string $value): bool => $value !== ''
+            );
+            $structuredJson = $structuredFields !== []
+                ? json_encode($structuredFields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                : null;
+            if ($resultText === '' && $structuredFields !== []) {
+                $summary = [];
+                foreach ($structuredFields as $key => $value) {
+                    $summary[] = str_replace('_', ' ', ucfirst((string)$key)) . ': ' . $value;
+                }
+                $resultText = implode('; ', $summary);
+            }
 
             if ($sampleTaken !== null && $this->textLength($sampleTaken) > 3000) {
                 $errors[] = 'Sample taken is too long.';
@@ -402,6 +400,7 @@ class LaboratoryService
                     UPDATE laboratory_results
                     SET sample_taken = :sample_taken,
                         findings = :findings,
+                        structured_result = :structured_result,
                         result = :result,
                         interpretation = :interpretation,
                         performed_by = :performed_by,
@@ -411,6 +410,7 @@ class LaboratoryService
                 $stmt->execute([
                     ':sample_taken' => $sampleTaken,
                     ':findings' => $findings,
+                    ':structured_result' => $structuredJson,
                     ':result' => $resultText,
                     ':interpretation' => $interpretation,
                     ':performed_by' => (int)$user['id'],
@@ -429,10 +429,10 @@ class LaboratoryService
                 $stmt = $this->pdo->prepare('
                     INSERT INTO laboratory_results (
                         laboratory_request_id, visit_id, patient_id, sample_taken,
-                        findings, result, interpretation, performed_by, created_at, updated_at
+                        findings, structured_result, result, interpretation, performed_by, created_at, updated_at
                     ) VALUES (
                         :laboratory_request_id, :visit_id, :patient_id, :sample_taken,
-                        :findings, :result, :interpretation, :performed_by, NOW(), NOW()
+                        :findings, :structured_result, :result, :interpretation, :performed_by, NOW(), NOW()
                     )
                 ');
                 $stmt->execute([
@@ -441,6 +441,7 @@ class LaboratoryService
                     ':patient_id' => (int)$visit['patient_id'],
                     ':sample_taken' => $sampleTaken,
                     ':findings' => $findings,
+                    ':structured_result' => $structuredJson,
                     ':result' => $resultText,
                     ':interpretation' => $interpretation,
                     ':performed_by' => (int)$user['id'],
@@ -703,6 +704,10 @@ class LaboratoryService
         $row['result_status'] = !empty($row['result_id'])
             ? ((string)($row['result_completed_at'] ?? '') !== '' ? 'Completed' : 'Recorded')
             : 'Pending';
+        $testsRequested = trim((string)($row['tests_requested'] ?? ''));
+        $row['requested_test_display'] = $testsRequested !== ''
+            ? $testsRequested
+            : trim((string)($row['billable_item_name'] ?? ''));
         $row['summary'] = $this->summarize($row);
         return $row;
     }
@@ -710,6 +715,9 @@ class LaboratoryService
     private function summarize(array $row): string
     {
         $tests = trim((string)($row['tests_requested'] ?? ''));
+        if ($tests === '') {
+            $tests = trim((string)($row['billable_item_name'] ?? ''));
+        }
         if ($tests === '') {
             return 'Laboratory request.';
         }
@@ -816,9 +824,24 @@ class LaboratoryService
                    CONCAT(req.first_name, " ", req.last_name) AS requested_by_name,
                    CONCAT(resper.first_name, " ", resper.last_name) AS result_performed_by_name,
                    CONCAT(rescomp.first_name, " ", rescomp.last_name) AS result_completed_by_name,
+                   lbr.id AS billing_request_id,
+                   lbr.status AS billing_request_status,
+                   lbi.item_code AS billable_item_code,
+                   lbi.item_name AS billable_item_name,
+                   lbi.unit_price AS billable_item_price,
+                   (
+                       SELECT GROUP_CONCAT(DISTINCT CONCAT(all_bi.item_code, " - ", all_bi.item_name)
+                                           ORDER BY all_bi.item_name ASC SEPARATOR ", ")
+                       FROM billing_requests all_lbr
+                       INNER JOIN billable_items all_bi ON all_bi.id = all_lbr.suggested_billable_item_id
+                       WHERE all_lbr.source_module = "Laboratory"
+                         AND all_lbr.source_record_id = lr.id
+                         AND all_lbr.status <> "Cancelled"
+                   ) AS billable_items_display,
                    lres.id AS result_id,
                    lres.sample_taken,
                    lres.findings,
+                   lres.structured_result,
                    lres.result,
                    lres.interpretation,
                    lres.performed_by AS result_performed_by,
@@ -834,6 +857,16 @@ class LaboratoryService
             LEFT JOIN laboratory_results lres ON lres.laboratory_request_id = lr.id
             LEFT JOIN users resper ON resper.id = lres.performed_by
             LEFT JOIN users rescomp ON rescomp.id = lres.completed_by
+            LEFT JOIN billing_requests lbr
+                ON lbr.source_module = "Laboratory"
+               AND lbr.source_record_id = lr.id
+               AND lbr.id = (
+                   SELECT MAX(lbr_latest.id)
+                   FROM billing_requests lbr_latest
+                   WHERE lbr_latest.source_module = "Laboratory"
+                     AND lbr_latest.source_record_id = lr.id
+               )
+            LEFT JOIN billable_items lbi ON lbi.id = lbr.suggested_billable_item_id
         ';
     }
 

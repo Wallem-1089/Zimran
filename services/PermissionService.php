@@ -2295,7 +2295,7 @@ class PermissionService
     public function canViewEmergency(?array $user = null): bool
     {
         $user = $user ?? $this->currentUser();
-        return $this->isAdministrationUser($user)
+        return $this->isAdministrator($user)
             || $this->canUseEmergencyWorkflow($user)
             || $this->hasPermission('view_emergency', $user);
     }
@@ -2303,7 +2303,7 @@ class PermissionService
     public function canViewEmergencyWorklist(?array $user = null): bool
     {
         $user = $user ?? $this->currentUser();
-        return $this->isAdministrationUser($user)
+        return $this->isAdministrator($user)
             || $this->canUseEmergencyWorkflow($user)
             || $this->hasPermission('view_emergency_worklist', $user)
             || $this->hasPermission('view_emergency', $user);
@@ -2312,7 +2312,7 @@ class PermissionService
     public function canViewEmergencyReports(?array $user = null): bool
     {
         $user = $user ?? $this->currentUser();
-        return $this->isAdministrationUser($user)
+        return $this->isAdministrator($user)
             || $this->hasPermission('view_emergency_reports', $user);
     }
 
@@ -2383,6 +2383,35 @@ class PermissionService
     {
         $user = $user ?? $this->currentUser();
         return $this->isAdministrator($user);
+    }
+
+    public function canViewStaffRecords(?array $user = null): bool
+    {
+        $user = $user ?? $this->currentUser();
+        return $this->isAdministrator($user)
+            || $this->hasPermission('view_staff_records', $user);
+    }
+
+    public function canEditStaffRecords(?array $user = null): bool
+    {
+        $user = $user ?? $this->currentUser();
+        return $this->isAdministrator($user)
+            || $this->hasPermission('edit_staff_records', $user);
+    }
+
+    public function canAccessPatientDirectory(?array $user = null): bool
+    {
+        $user = $user ?? $this->currentUser();
+        if (!$user) {
+            return false;
+        }
+
+        if ($this->isAdministrator($user)) {
+            return true;
+        }
+
+        return !in_array((string)($user['role_name'] ?? ''), ['HR Officer', 'Manager'], true)
+            && !in_array($this->activeDepartmentName($user), ['HR', 'Manager'], true);
     }
 
     public function canViewConfigurableFormResponses(?array $user = null): bool
@@ -2614,7 +2643,10 @@ class PermissionService
 
     public function canViewAllDepartmentWorklists(?array $user = null): bool
     {
-        return $this->isAdministrationUser($user);
+        $user = $user ?? $this->currentUser();
+        return $this->isAdministrator($user)
+            || ($user !== null && ($user['role_name'] ?? '') === 'System Administrator')
+            || $this->hasPermission('view_all_department_worklists', $user);
     }
 
     public function logDenied(

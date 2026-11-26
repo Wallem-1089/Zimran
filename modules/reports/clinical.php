@@ -40,6 +40,32 @@ require __DIR__ . '/../../layouts/sidebar.php';
             </tbody></table>
         <?php endif; ?>
     </div>
+    <div class="card">
+        <h3>Patient and Request Details</h3>
+        <?php if (empty($report['rows'])): ?>
+            <p class="text-muted">No clinical activity details found.</p>
+        <?php else: ?>
+            <div class="table-responsive">
+                <table class="table">
+                    <thead><tr><th>Patient</th><th>Hospital Number</th><th>Encounter</th><th>Activity</th><th>Request / Work Performed</th><th>Status</th><th>Date</th><th></th></tr></thead>
+                    <tbody>
+                    <?php foreach ($report['rows'] as $row): ?>
+                        <tr>
+                            <td><?= e((string)$row['patient_name']) ?></td>
+                            <td><?= e((string)$row['hospital_number']) ?></td>
+                            <td><?= e((string)$row['visit_number']) ?></td>
+                            <td><?= e((string)$row['activity_type']) ?></td>
+                            <td><?= e((string)$row['activity_description']) ?></td>
+                            <td><?= e((string)($row['activity_status'] ?? '-')) ?></td>
+                            <td><?= e((string)$row['activity_date']) ?></td>
+                            <td><a class="btn-secondary btn-sm" href="../visits/workspace.php?id=<?= (int)$row['visit_id'] ?>">Open</a></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
 </main>
 <?php require __DIR__ . '/../../layouts/footer.php'; ?>
 </div>

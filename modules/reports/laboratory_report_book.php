@@ -57,7 +57,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                             <th>Patient</th>
                             <th>Hospital No.</th>
                             <th>Visit No.</th>
-                            <th>Tests</th>
+                            <th>Test Done</th>
                             <th>Sample Taken</th>
                             <th>Findings</th>
                             <th>Result</th>
@@ -74,7 +74,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                             <td><?= e((string)($row['patient_name'] ?? '-')) ?></td>
                             <td><?= e((string)($row['hospital_number'] ?? '-')) ?></td>
                             <td><?= e((string)($row['visit_number'] ?? '-')) ?></td>
-                            <td><?= e((string)($row['tests_requested'] ?? '-')) ?></td>
+                            <td><?= e((string)($row['test_done'] ?? $row['tests_requested'] ?? '-')) ?></td>
                             <td><?= e((string)($row['sample_taken'] ?? '-')) ?></td>
                             <td><?= e((string)($row['findings'] ?? '-')) ?></td>
                             <td><?= e((string)($row['result'] ?? '-')) ?></td>

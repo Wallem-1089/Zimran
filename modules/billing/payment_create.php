@@ -76,14 +76,14 @@ require __DIR__ . '/../../layouts/sidebar.php';
                 <div class="form-group">
                     <label for="payment_method">Payment Method</label>
                     <select id="payment_method" name="payment_method" required>
-                        <?php foreach (['Cash', 'Card', 'Transfer', 'Other'] as $method): ?>
+                        <?php foreach (['Card', 'Transfer'] as $method): ?>
                             <option value="<?= e($method) ?>"><?= e($method) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="reference">Reference</label>
-                    <input id="reference" name="reference" placeholder="Optional receipt / transaction reference">
+                    <label for="reference">Reference <span class="required">*</span></label>
+                    <input id="reference" name="reference" inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="Enter 5 digits" title="Enter exactly 5 digits" required>
                 </div>
                 <div class="form-group">
                     <label for="notes">Notes</label>

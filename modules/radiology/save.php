@@ -37,7 +37,9 @@ if (!($result['success'] ?? false)) {
     exit;
 }
 
-$_SESSION['success_message'] = 'Radiology request saved.';
+$_SESSION['success_message'] = count((array)($result['radiology_request_ids'] ?? [])) > 1
+    ? count((array)$result['radiology_request_ids']) . ' Radiology requests saved. Each billable item is now a separate worklist item.'
+    : 'Radiology request saved.';
 header('Location: view.php?id=' . (int)$result['radiology_request_id']);
 exit;
 

@@ -25,6 +25,11 @@ require_once __DIR__ . '/../../services/VisitService.php';
 
 $currentUser = $currentUser ?? ($_SESSION['user'] ?? null);
 $permissionService = new PermissionService($pdo);
+$permissionService->canAccessPatientDirectory($currentUser) || securityFailure(
+    'Patient directory access is not available for this staff role.',
+    null,
+    'PATIENT_DIRECTORY_ACCESS_DENIED'
+);
 $canRegisterPatient = $permissionService->canRegisterPatient($currentUser);
 $canRegisterEmergencyPatient = $permissionService->canRegisterEmergencyPatient($currentUser);
 

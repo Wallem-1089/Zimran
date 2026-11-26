@@ -127,6 +127,14 @@ if (!$visit) {
 
 $permissionService = new PermissionService($pdo);
 
+if (!$permissionService->canAccessPatientDirectory($currentUser)) {
+    securityFailure(
+        'Encounter workspace access is not available for this staff role.',
+        (int)$visitId,
+        'ENCOUNTER_WORKSPACE_ACCESS_DENIED'
+    );
+}
+
 if (!$permissionService->canViewEncounterWorkspace($visit, $currentUser)) {
 
     $permissionService->logDenied(

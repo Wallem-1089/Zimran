@@ -809,6 +809,7 @@ Planned integration examples:
 
 | Capability | Evidence in current repository |
 |---|---|
+| HR and Manager operational workspace | `modules/hr/operations.php` provides permission-gated attendance, leave, payroll, recruitment, training, appraisal, discipline, and budget records backed by migration 104. |
 | Administration module foundation | Dedicated routes, shared bootstrap, layouts, and reusable forms. |
 | User creation, listing, viewing | `UserService` and `modules/administration/users/`. |
 | User activation/deactivation | Transactional service methods and audited action route. |

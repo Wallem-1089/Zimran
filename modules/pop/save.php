@@ -36,6 +36,8 @@ if (!($result['success'] ?? false)) {
     exit;
 }
 
-$_SESSION['success_message'] = 'Plaster request saved.';
+$_SESSION['success_message'] = count((array)($result['pop_request_ids'] ?? [])) > 1
+    ? count((array)$result['pop_request_ids']) . ' Plaster requests saved. Each billable item is now a separate worklist item.'
+    : 'Plaster request saved.';
 header('Location: view.php?id=' . (int)$result['pop_request_id']);
 exit;

@@ -74,7 +74,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                         <?php foreach ($records as $record): ?>
                             <tr>
                                 <td><?= (int)$record['id'] ?></td>
-                                <td><?= e((string)$record['tests_requested']) ?></td>
+                                <td><?= e((string)($record['requested_test_display'] ?? $record['tests_requested'] ?? 'Not specified')) ?></td>
                                 <td><?= e((string)$record['request_source']) ?></td>
                                 <td><?= e((string)$record['priority']) ?></td>
                                 <td><?= e((string)$record['status']) ?></td>

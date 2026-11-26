@@ -20,6 +20,7 @@ $filters = [
     'hospital_number' => trim((string)($_GET['hospital_number'] ?? '')),
     'visit_number' => trim((string)($_GET['visit_number'] ?? '')),
     'source_module' => trim((string)($_GET['source_module'] ?? '')),
+    'reference' => trim((string)($_GET['reference'] ?? '')),
 ];
 if ($requestedStatus === 'Actionable') {
     $filters['statuses'] = ['Pending', 'Charged'];
@@ -102,6 +103,10 @@ require __DIR__ . '/../../layouts/sidebar.php';
             <div class="form-group">
                 <label for="source_module">Source Module</label>
                 <input id="source_module" name="source_module" value="<?= e($filters['source_module']) ?>" placeholder="e.g. Pharmacy">
+            </div>
+            <div class="form-group">
+                <label for="reference">Payment Reference</label>
+                <input id="reference" name="reference" value="<?= e($filters['reference']) ?>" inputmode="numeric" placeholder="e.g. 12345">
             </div>
         </div>
         <div class="form-actions">

@@ -23,6 +23,12 @@ if (!$request) {
 
 $visit = laboratoryRequireVisit($visitService, (int)$request['visit_id']);
 $result = $laboratoryService->getResult($requestId, $currentUser);
+$resultTemplate = LaboratoryResultTemplateService::forBillableItem($request['billable_item_code'] ?? null, $request['billable_item_name'] ?? null);
+$structuredValues = [];
+if ($result && !empty($result['structured_result'])) {
+    $decoded = json_decode((string)$result['structured_result'], true);
+    $structuredValues = is_array($decoded) ? $decoded : [];
+}
 $isClosed = in_array((string)($visit['visit_status'] ?? ''), ['Completed', 'Cancelled'], true);
 $enableWritingMode = $permissionService->canUseConsultationHandwriting($currentUser);
 
@@ -102,10 +108,29 @@ require __DIR__ . '/../../layouts/sidebar.php';
 
         <?php hmsRenderDiagnosticAttachmentPicker('Laboratory Attachments', 'Optional. Upload one or more PDF, JPG, or PNG result files. Maximum size: 10 MB each.'); ?>
 
-        <?php hmsRenderHandwritingToolbar($enableWritingMode, 'Laboratory Result Entry Mode'); ?>
+        <?php if ($resultTemplate): ?>
+            <div class="card" style="margin:0 0 1rem 0;background:#f8fafc;">
+                <h3><?= e($resultTemplate['title']) ?> Result Fields</h3>
+                <p class="text-muted">Fields, units, and reference ranges are based on the selected billable test.</p>
+                <div class="form-grid">
+                    <?php foreach ($resultTemplate['fields'] as $field): ?>
+                        <label><?= e($field['label']) ?><?php if ($field['unit'] !== ''): ?> <small>(<?= e($field['unit']) ?>)</small><?php endif; ?>
+                            <?php if ($field['type'] === 'textarea'): ?>
+                                <textarea name="result_fields[<?= e($field['key']) ?>]" rows="3"><?= e((string)($structuredValues[$field['key']] ?? '')) ?></textarea>
+                            <?php else: ?>
+                                <input name="result_fields[<?= e($field['key']) ?>]" type="<?= e($field['type']) ?>" step="any" value="<?= e((string)($structuredValues[$field['key']] ?? '')) ?>">
+                            <?php endif; ?>
+                            <?php if ($field['reference'] !== null): ?><small class="text-muted">Reference: <?= e($field['reference']) ?></small><?php endif; ?>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        <?php else: ?>
+            <?php hmsRenderHandwritingToolbar($enableWritingMode, 'Laboratory Result Entry Mode'); ?>
+        <?php endif; ?>
         <?php hmsRenderHandwritingTextarea('sample_taken', 'Sample Taken', (string)($laboratoryResult['sample_taken'] ?? ''), 3, false, $enableWritingMode); ?>
         <?php hmsRenderHandwritingTextarea('findings', 'Findings', (string)($laboratoryResult['findings'] ?? ''), 5, false, $enableWritingMode); ?>
-        <?php hmsRenderHandwritingTextarea('result', 'Result', (string)($laboratoryResult['result'] ?? ''), 8, true, $enableWritingMode); ?>
+        <?php hmsRenderHandwritingTextarea('result', $resultTemplate ? 'Additional Result Notes' : 'Result', (string)($laboratoryResult['result'] ?? ''), $resultTemplate ? 4 : 8, !$resultTemplate, $enableWritingMode); ?>
         <?php hmsRenderHandwritingTextarea('interpretation', 'Interpretation', (string)($laboratoryResult['interpretation'] ?? ''), 4, false, $enableWritingMode); ?>
 
         <div class="form-actions">

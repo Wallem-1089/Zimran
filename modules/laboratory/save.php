@@ -37,6 +37,8 @@ if (!($result['success'] ?? false)) {
     exit;
 }
 
-$_SESSION['success_message'] = 'Laboratory request saved.';
+$_SESSION['success_message'] = count((array)($result['laboratory_request_ids'] ?? [])) > 1
+    ? count((array)$result['laboratory_request_ids']) . ' Laboratory requests saved. Each billable item is now a separate worklist item.'
+    : 'Laboratory request saved.';
 header('Location: view.php?id=' . (int)$result['laboratory_request_id']);
 exit;

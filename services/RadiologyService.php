@@ -63,69 +63,51 @@ class RadiologyService
                 return $this->failure($errors);
             }
 
-            $stmt = $this->pdo->prepare('
-                INSERT INTO radiology_requests (
-                    visit_id, patient_id, requested_by, department_id,
-                    request_source, study_requested, clinical_indication,
-                    priority, status, created_at, updated_at
-                ) VALUES (
-                    :visit_id, :patient_id, :requested_by, :department_id,
-                    :request_source, :study_requested, :clinical_indication,
-                    :priority, \'Requested\', NOW(), NOW()
-                )
-            ');
-            $stmt->execute([
-                ':visit_id' => (int)$visit['id'],
-                ':patient_id' => (int)$visit['patient_id'],
-                ':requested_by' => (int)$user['id'],
-                ':department_id' => $departmentId,
-                ':request_source' => $source,
-                ':study_requested' => $studyRequested,
-                ':clinical_indication' => $clinicalIndication,
-                ':priority' => $priority,
-            ]);
-            $requestId = (int)$this->pdo->lastInsertId();
-
-            $billingTask = $this->billingGateService->ensureBillingRequest(
-                'Radiology',
-                $requestId,
-                (int)$visit['id'],
-                (int)$visit['patient_id'],
-                (int)$user['id'],
-                'Radiology: ' . $studyRequested,
-                $departmentId,
-                $suggestedBillableItemIds
-            );
-            if (($billingTask['success'] ?? false) !== true) {
-                $this->rollback();
-                return $this->failure($billingTask['errors'] ?? ['Unable to create Accounts billing task.']);
-            }
-
-            if (!$this->audit(
-                'RADIOLOGY_REQUEST_CREATED',
-                $visit,
-                $user,
-                'Created radiology request #' . $requestId . '.'
-            )) {
-                throw new RuntimeException('Unable to audit radiology request creation.');
-            }
-
-            if (!$this->event(
-                (int)$visit['id'],
-                'RADIOLOGY_REQUESTED',
-                'Radiology Request Created',
-                'Radiology request created.',
-                $visit,
-                $user
-            )) {
-                throw new RuntimeException('Unable to record radiology request event.');
+            $requestIds = [];
+            $workItemBillableIds = $suggestedBillableItemIds !== [] ? $suggestedBillableItemIds : [null];
+            foreach ($workItemBillableIds as $billableItemId) {
+                $stmt = $this->pdo->prepare('
+                    INSERT INTO radiology_requests (
+                        visit_id, patient_id, requested_by, department_id,
+                        request_source, study_requested, clinical_indication,
+                        priority, status, created_at, updated_at
+                    ) VALUES (
+                        :visit_id, :patient_id, :requested_by, :department_id,
+                        :request_source, :study_requested, :clinical_indication,
+                        :priority, \'Requested\', NOW(), NOW()
+                    )
+                ');
+                $stmt->execute([
+                    ':visit_id' => (int)$visit['id'], ':patient_id' => (int)$visit['patient_id'],
+                    ':requested_by' => (int)$user['id'], ':department_id' => $departmentId,
+                    ':request_source' => $source, ':study_requested' => $studyRequested,
+                    ':clinical_indication' => $clinicalIndication, ':priority' => $priority,
+                ]);
+                $requestId = (int)$this->pdo->lastInsertId();
+                $requestIds[] = $requestId;
+                $billingTask = $this->billingGateService->ensureBillingRequest(
+                    'Radiology', $requestId, (int)$visit['id'], (int)$visit['patient_id'],
+                    (int)$user['id'], 'Radiology: ' . $studyRequested, $departmentId,
+                    $billableItemId === null ? [] : [$billableItemId]
+                );
+                if (($billingTask['success'] ?? false) !== true) {
+                    $this->rollback();
+                    return $this->failure($billingTask['errors'] ?? ['Unable to create Accounts billing task.']);
+                }
+                if (!$this->audit('RADIOLOGY_REQUEST_CREATED', $visit, $user, 'Created radiology request #' . $requestId . '.')) {
+                    throw new RuntimeException('Unable to audit radiology request creation.');
+                }
+                if (!$this->event((int)$visit['id'], 'RADIOLOGY_REQUESTED', 'Radiology Request Created', 'Radiology request created.', $visit, $user)) {
+                    throw new RuntimeException('Unable to record radiology request event.');
+                }
             }
 
             $this->pdo->commit();
 
             return [
                 'success' => true,
-                'radiology_request_id' => $requestId,
+                'radiology_request_id' => $requestIds[0] ?? 0,
+                'radiology_request_ids' => $requestIds,
                 'visit_id' => (int)$visit['id'],
                 'patient_id' => (int)$visit['patient_id'],
                 'errors' => [],

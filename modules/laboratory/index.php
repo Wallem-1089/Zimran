@@ -49,6 +49,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                             <th>Hospital Number</th>
                             <th>Visit Number</th>
                             <th>Tests Requested</th>
+                            <th>Billable Item</th>
                             <th>Source</th>
                             <th>Priority</th>
                             <th>Status</th>
@@ -63,7 +64,14 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                 <td><?= e((string)($row['patient_name'] ?? 'Unknown')) ?></td>
                                 <td><?= e((string)($row['hospital_number'] ?? '-')) ?></td>
                                 <td><?= e((string)($row['visit_number'] ?? '-')) ?></td>
-                                <td><?= e((string)($row['tests_requested'] ?? '-')) ?></td>
+                                <td><?= e((string)($row['requested_test_display'] ?? $row['tests_requested'] ?? '-')) ?></td>
+                                <td>
+                                    <?php if (!empty($row['billable_item_name'])): ?>
+                                        <?= e((string)($row['billable_item_code'] ?? '')) ?> - <?= e((string)$row['billable_item_name']) ?>
+                                    <?php else: ?>
+                                        <span class="text-muted">Not selected</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td><?= e((string)($row['request_source'] ?? '-')) ?></td>
                                 <td><?php $priority = (string)($row['priority'] ?? '-'); ?><?php if ($priority === 'Urgent'): ?><span class="status-badge status-warning priority-badge">Urgent</span><?php else: ?><?= e($priority) ?><?php endif; ?></td>
                                 <td><?= e((string)($row['status'] ?? '-')) ?></td>

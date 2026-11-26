@@ -106,10 +106,27 @@ class DashboardService
             $params
         );
 
+        $rows = $this->fetchAll(
+            "SELECT v.id, v.visit_number, v.visit_date, v.visit_status,
+                    p.hospital_number,
+                    CONCAT(p.first_name, ' ', p.last_name) AS patient_name,
+                    COALESCE(d.department_name, 'Unassigned') AS department_name,
+                    CONCAT(doc.first_name, ' ', doc.last_name) AS doctor_name
+             FROM visits v
+             INNER JOIN patients p ON p.id = v.patient_id
+             LEFT JOIN departments d ON d.id = v.current_department_id
+             LEFT JOIN users doc ON doc.id = v.attending_doctor_id
+             WHERE {$where}
+             ORDER BY v.visit_date DESC, v.id DESC
+             LIMIT 500",
+            $params
+        );
+
         return [
             'filters' => $range,
             'summary' => $summary,
             'by_department' => $byDepartment,
+            'rows' => $rows,
         ];
     }
 
@@ -263,10 +280,23 @@ class DashboardService
             ),
             'rows' => $this->fetchAll(
                 "SELECT
-                    lr.id,
-                    lr.visit_id,
-                    lr.tests_requested,
-                    lr.request_source,
+                     lr.id,
+                     lr.visit_id,
+                     lr.tests_requested,
+                     COALESCE(
+                         NULLIF(lr.tests_requested, ''),
+                         (
+                             SELECT GROUP_CONCAT(DISTINCT CONCAT(bi.item_code, ' - ', bi.item_name)
+                                                 ORDER BY bi.item_name ASC SEPARATOR ', ')
+                             FROM billing_requests br
+                             INNER JOIN billable_items bi ON bi.id = br.suggested_billable_item_id
+                             WHERE br.source_module = 'Laboratory'
+                               AND br.source_record_id = lr.id
+                               AND br.status <> 'Cancelled'
+                         ),
+                         'Not specified'
+                     ) AS test_done,
+                     lr.request_source,
                     lr.priority,
                     lr.status,
                     lr.created_at,
@@ -366,6 +396,45 @@ class DashboardService
         $range = $this->dateRange($filters);
         $departmentId = (int)($filters['department_id'] ?? 0);
 
+        $detailRows = [];
+        $clinicalSources = [
+            ['table' => 'consultations', 'label' => 'Consultation', 'description' => 'COALESCE(c.presenting_complaint, "Consultation")', 'date' => 'c.created_at', 'department' => 'c.department_id', 'alias' => 'c'],
+            ['table' => 'nursing_assessments', 'label' => 'Nursing Assessment', 'description' => '"Nursing assessment"', 'date' => 'n.created_at', 'department' => 'n.department_id', 'alias' => 'n'],
+            ['table' => 'vital_signs', 'label' => 'Vital Signs', 'description' => '"Vital signs recorded"', 'date' => 'vs.created_at', 'department' => 'vs.department_id', 'alias' => 'vs', 'status' => 'NULL'],
+            ['table' => 'laboratory_requests', 'label' => 'Laboratory Request', 'description' => 'COALESCE(NULLIF(lr.tests_requested, ""), "Laboratory request")', 'date' => 'lr.created_at', 'department' => 'lr.department_id', 'alias' => 'lr'],
+            ['table' => 'radiology_requests', 'label' => 'Radiology Request', 'description' => 'COALESCE(NULLIF(rr.study_requested, ""), "Radiology request")', 'date' => 'rr.created_at', 'department' => 'rr.department_id', 'alias' => 'rr'],
+            ['table' => 'physiotherapy_records', 'label' => 'Physiotherapy', 'description' => 'COALESCE(NULLIF(pr.referral_reason, ""), "Physiotherapy record")', 'date' => 'pr.created_at', 'department' => 'pr.department_id', 'alias' => 'pr'],
+            ['table' => 'theatre_records', 'label' => 'Theatre', 'description' => 'COALESCE(NULLIF(tr.procedure_name, ""), "Theatre record")', 'date' => 'tr.created_at', 'department' => 'tr.department_id', 'alias' => 'tr'],
+            ['table' => 'prescriptions', 'label' => 'Prescription', 'description' => 'COALESCE(NULLIF(rx.medication_name, ""), "Prescription")', 'date' => 'rx.created_at', 'department' => 'rx.department_id', 'alias' => 'rx'],
+        ];
+
+        foreach ($clinicalSources as $source) {
+            $alias = $source['alias'];
+            $statusExpression = $source['status'] ?? ($alias . '.status');
+            $sourceWhere = $source['date'] . ' BETWEEN :clinical_from AND :clinical_to';
+            $sourceParams = [':clinical_from' => $range['from'], ':clinical_to' => $range['to']];
+            if ($departmentId > 0) {
+                $sourceWhere .= ' AND ' . $source['department'] . ' = :clinical_department';
+                $sourceParams[':clinical_department'] = $departmentId;
+            }
+            $detailRows = array_merge($detailRows, $this->fetchAll(
+                "SELECT {$alias}.id AS record_id, {$alias}.visit_id,
+                        v.visit_number, {$source['date']} AS activity_date,
+                        v.visit_status, p.hospital_number,
+                        CONCAT(p.first_name, ' ', p.last_name) AS patient_name,
+                        '{$source['label']}' AS activity_type,
+                        {$source['description']} AS activity_description,
+                        {$statusExpression} AS activity_status
+                 FROM {$source['table']} {$alias}
+                 INNER JOIN visits v ON v.id = {$alias}.visit_id
+                 INNER JOIN patients p ON p.id = {$alias}.patient_id
+                 WHERE {$sourceWhere}",
+                $sourceParams
+            ));
+        }
+        usort($detailRows, static fn (array $a, array $b): int => strcmp((string)$b['activity_date'], (string)$a['activity_date']));
+        $detailRows = array_slice($detailRows, 0, 500);
+
         return [
             'filters' => $range,
             'items' => [
@@ -379,12 +448,48 @@ class DashboardService
                 ['label' => 'Theatre Records', 'total' => $this->countTable('theatre_records', 'created_at', $range, $departmentId)],
                 ['label' => 'Prescriptions', 'total' => $this->countTable('prescriptions', 'created_at', $range, $departmentId)],
             ],
+            'rows' => $detailRows,
         ];
     }
 
     public function getFinancialReport(array $filters = []): array
     {
         $range = $this->dateRange($filters);
+
+        $financialRows = $this->fetchAll(
+            "SELECT i.id AS invoice_id, i.invoice_number, i.visit_id,
+                    i.total_amount, i.amount_paid, i.balance_due, i.status AS invoice_status,
+                    i.created_at AS invoice_date, v.visit_number, v.visit_status,
+                    p.hospital_number,
+                    CONCAT(p.first_name, ' ', p.last_name) AS patient_name,
+                    COALESCE((
+                        SELECT GROUP_CONCAT(DISTINCT COALESCE(NULLIF(pc.description, ''), bi.item_name)
+                                            ORDER BY pc.id SEPARATOR ', ')
+                        FROM patient_charges pc
+                        LEFT JOIN billable_items bi ON bi.id = pc.billable_item_id
+                        WHERE pc.visit_id = i.visit_id AND pc.status = 'Active'
+                    ), 'No active billing items') AS billing_items,
+                    COALESCE((
+                        SELECT SUM(pay.amount)
+                        FROM payments pay
+                        WHERE pay.invoice_id = i.id
+                          AND pay.status = 'Active'
+                          AND pay.created_at BETWEEN :financial_payment_from AND :financial_payment_to
+                    ), 0) AS payments_in_period
+             FROM invoices i
+             INNER JOIN visits v ON v.id = i.visit_id
+             INNER JOIN patients p ON p.id = i.patient_id
+             WHERE i.status <> 'Cancelled'
+               AND i.created_at BETWEEN :financial_from AND :financial_to
+             ORDER BY i.created_at DESC, i.id DESC
+             LIMIT 500",
+            [
+                ':financial_payment_from' => $range['from'],
+                ':financial_payment_to' => $range['to'],
+                ':financial_from' => $range['from'],
+                ':financial_to' => $range['to'],
+            ]
+        );
 
         return [
             'filters' => $range,
@@ -394,6 +499,7 @@ class DashboardService
                 + $this->sumRegistrationPaymentClearances($range),
             'open_invoices' => $this->scalar("SELECT COUNT(*) FROM invoices WHERE status IN ('Unpaid','Partially Paid')"),
             'outstanding_balance' => $this->scalar("SELECT COALESCE(SUM(balance_due),0) FROM invoices WHERE status IN ('Unpaid','Partially Paid')"),
+            'rows' => $financialRows,
         ];
     }
 

@@ -62,49 +62,43 @@ class ECGService
                 return $this->failure($errors);
             }
 
-            $stmt = $this->pdo->prepare('
-                INSERT INTO ecg_requests (
-                    visit_id, patient_id, requested_by, department_id,
-                    request_source, study_requested, clinical_indication,
-                    priority, status, created_at, updated_at
-                ) VALUES (
-                    :visit_id, :patient_id, :requested_by, :department_id,
-                    :request_source, :study_requested, :clinical_indication,
-                    :priority, "Requested", NOW(), NOW()
-                )
-            ');
-            $stmt->execute([
-                ':visit_id' => (int)$visit['id'],
-                ':patient_id' => (int)$visit['patient_id'],
-                ':requested_by' => (int)$user['id'],
-                ':department_id' => $departmentId,
-                ':request_source' => $source,
-                ':study_requested' => $study,
-                ':clinical_indication' => $indication,
-                ':priority' => $priority,
-            ]);
-            $requestId = (int)$this->pdo->lastInsertId();
-
-            $billingTask = $this->billingGateService->ensureBillingRequest(
-                'ECG',
-                $requestId,
-                (int)$visit['id'],
-                (int)$visit['patient_id'],
-                (int)$user['id'],
-                'ECG: ' . $study,
-                $departmentId,
-                $suggestedBillableItemIds
-            );
-            if (($billingTask['success'] ?? false) !== true) {
-                $this->rollback();
-                return $this->failure($billingTask['errors'] ?? ['Unable to create Accounts billing task.']);
+            $requestIds = [];
+            $workItemBillableIds = $suggestedBillableItemIds !== [] ? $suggestedBillableItemIds : [null];
+            foreach ($workItemBillableIds as $billableItemId) {
+                $stmt = $this->pdo->prepare('
+                    INSERT INTO ecg_requests (
+                        visit_id, patient_id, requested_by, department_id,
+                        request_source, study_requested, clinical_indication,
+                        priority, status, created_at, updated_at
+                    ) VALUES (
+                        :visit_id, :patient_id, :requested_by, :department_id,
+                        :request_source, :study_requested, :clinical_indication,
+                        :priority, "Requested", NOW(), NOW()
+                    )
+                ');
+                $stmt->execute([
+                    ':visit_id' => (int)$visit['id'], ':patient_id' => (int)$visit['patient_id'],
+                    ':requested_by' => (int)$user['id'], ':department_id' => $departmentId,
+                    ':request_source' => $source, ':study_requested' => $study,
+                    ':clinical_indication' => $indication, ':priority' => $priority,
+                ]);
+                $requestId = (int)$this->pdo->lastInsertId();
+                $requestIds[] = $requestId;
+                $billingTask = $this->billingGateService->ensureBillingRequest(
+                    'ECG', $requestId, (int)$visit['id'], (int)$visit['patient_id'],
+                    (int)$user['id'], 'ECG: ' . $study, $departmentId,
+                    $billableItemId === null ? [] : [$billableItemId]
+                );
+                if (($billingTask['success'] ?? false) !== true) {
+                    $this->rollback();
+                    return $this->failure($billingTask['errors'] ?? ['Unable to create Accounts billing task.']);
+                }
+                $this->audit('ECG_REQUEST_CREATED', $visit, $user, 'Created ECG request #' . $requestId . '.');
+                $this->event((int)$visit['id'], 'ECG_REQUESTED', 'ECG Requested', 'ECG request created.', $visit, $user);
             }
-
-            $this->audit('ECG_REQUEST_CREATED', $visit, $user, 'Created ECG request #' . $requestId . '.');
-            $this->event((int)$visit['id'], 'ECG_REQUESTED', 'ECG Requested', 'ECG request created.', $visit, $user);
             $this->pdo->commit();
 
-            return ['success' => true, 'ecg_request_id' => $requestId, 'visit_id' => (int)$visit['id'], 'patient_id' => (int)$visit['patient_id'], 'errors' => []];
+            return ['success' => true, 'ecg_request_id' => $requestIds[0] ?? 0, 'ecg_request_ids' => $requestIds, 'visit_id' => (int)$visit['id'], 'patient_id' => (int)$visit['patient_id'], 'errors' => []];
         } catch (Throwable) {
             $this->rollback();
             return $this->failure(['Unable to save ECG request.']);
