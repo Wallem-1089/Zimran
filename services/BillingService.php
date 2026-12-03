@@ -731,8 +731,18 @@ class BillingService
 
             $amount = (float)($data['amount'] ?? 0);
             $paymentMethod = $this->normalizePaymentMethod((string)($data['payment_method'] ?? ''));
+            $receivingBank = trim((string)($data['receiving_bank'] ?? ''));
             $reference = trim((string)($data['reference'] ?? ''));
             $notes = trim((string)($data['notes'] ?? ''));
+
+            $allowedReceivingBanks = ['Moniepoint', 'Zenith', 'FirstBank', 'Keystone', 'UBA'];
+            if ($paymentMethod === 'Transfer' && !in_array($receivingBank, $allowedReceivingBanks, true)) {
+                $this->rollback();
+                return $this->failure(['Select the bank that received the transfer.']);
+            }
+            if ($paymentMethod !== 'Transfer') {
+                $receivingBank = '';
+            }
 
             if (!preg_match('/^\d{5}$/', $reference)) {
                 $this->rollback();
@@ -752,10 +762,10 @@ class BillingService
             $stmt = $this->pdo->prepare('
                 INSERT INTO payments (
                     invoice_id, visit_id, patient_id, amount, payment_method,
-                    reference, notes, received_by, created_at
+                    receiving_bank, reference, notes, received_by, created_at
                 ) VALUES (
                     :invoice_id, :visit_id, :patient_id, :amount, :payment_method,
-                    :reference, :notes, :received_by, NOW()
+                    :receiving_bank, :reference, :notes, :received_by, NOW()
                 )
             ');
             $stmt->execute([
@@ -764,6 +774,7 @@ class BillingService
                 ':patient_id' => (int)$invoice['patient_id'],
                 ':amount' => number_format($amount, 2, '.', ''),
                 ':payment_method' => $paymentMethod,
+                ':receiving_bank' => $receivingBank === '' ? null : $receivingBank,
                 ':reference' => $reference === '' ? null : $reference,
                 ':notes' => $notes === '' ? null : $notes,
                 ':received_by' => (int)$user['id'],

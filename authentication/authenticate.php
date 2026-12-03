@@ -67,7 +67,7 @@ if (!verifyCsrfToken()) {
 */
 
 $login = trim($_POST['login'] ?? '');
-$password = trim((string)($_POST['password'] ?? ''));
+$password = (string)($_POST['password'] ?? '');
 
 $errors = [];
 

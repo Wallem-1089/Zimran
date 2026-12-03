@@ -51,6 +51,9 @@ $branding = appBranding($GLOBALS['pdo'] ?? null);
             <div class="summary-item"><span class="summary-label">Invoice Number</span> <span class="summary-value"><?= e((string)$receipt['invoice_number']) ?></span></div>
             <div class="summary-item"><span class="summary-label">Amount Paid</span> <span class="summary-value">₦<?= e(number_format((float)$receipt['amount'], 2)) ?></span></div>
             <div class="summary-item"><span class="summary-label">Payment Method</span> <span class="summary-value"><?= e((string)$receipt['payment_method']) ?></span></div>
+            <?php if (!empty($receipt['receiving_bank'])): ?>
+                <div class="summary-item"><span class="summary-label">Receiving Bank</span> <span class="summary-value"><?= e((string)$receipt['receiving_bank']) ?></span></div>
+            <?php endif; ?>
             <div class="summary-item"><span class="summary-label">Received By</span> <span class="summary-value"><?= e((string)($receipt['received_by_name'] ?? '—')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Date</span> <span class="summary-value"><?= e((string)$receipt['created_at']) ?></span></div>
             <div class="summary-item"><span class="summary-label">Remaining Balance</span> <span class="summary-value">₦<?= e(number_format((float)$receipt['invoice_balance_due'], 2)) ?></span></div>

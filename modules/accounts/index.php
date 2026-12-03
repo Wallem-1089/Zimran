@@ -231,6 +231,9 @@ require __DIR__ . '/../../layouts/sidebar.php';
             <p>Hospital-wide billable items and Pharmacy-managed price master data.</p>
         </div>
         <div>
+            <?php if ($permissionService->hasPermission('view_approved_budgets', $currentUser)): ?>
+                <a class="btn-secondary" href="budgets.php">Approved HR Budgets</a>
+            <?php endif; ?>
             <?php if ($permissionService->canCreateBillableItems($currentUser)): ?>
                 <a class="btn-primary" href="create.php">Create Item</a>
             <?php endif; ?>
@@ -357,7 +360,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                 <td><?= !empty($item['is_active']) ? 'Active' : 'Inactive' ?></td>
                                 <td>
                                     <a class="btn-secondary btn-sm" href="view.php?id=<?= (int)$item['id'] ?>">View</a>
-                                    <?php if ($permissionService->canEditBillableItems($currentUser)): ?>
+                                    <?php if ($permissionService->canEditBillableItemType((string)$item['item_type'], $currentUser)): ?>
                                         <a class="btn-secondary btn-sm" href="edit.php?id=<?= (int)$item['id'] ?>">Edit</a>
                                     <?php endif; ?>
                                     <?php if ($permissionService->canManageBillableItemStatus($currentUser)): ?>

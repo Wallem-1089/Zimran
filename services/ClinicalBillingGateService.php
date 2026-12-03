@@ -206,6 +206,12 @@ class ClinicalBillingGateService
             $params[$placeholder] = $type;
         }
         $where[] = 'LOWER(COALESCE(bi.item_type, \'\')) IN (' . implode(',', $typePlaceholders) . ')';
+        $where[] = "NOT (
+            LOWER(COALESCE(bi.item_code, '')) LIKE 'reg-%'
+            OR LOWER(COALESCE(bi.item_name, '')) LIKE '%registration%'
+            OR LOWER(COALESCE(bi.item_name, '')) LIKE '%renewal%'
+            OR LOWER(COALESCE(bi.item_name, '')) LIKE '%family card%'
+        )";
 
         $stmt = $this->pdo->prepare(
             'SELECT COUNT(*) FROM billable_items bi WHERE ' . implode(' AND ', $where)

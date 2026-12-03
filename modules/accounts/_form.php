@@ -40,7 +40,12 @@ $selectedDepartmentId = (int)($item['department_id'] ?? 0);
             <select id="item_type" name="item_type" required>
                 <?php $currentItemType = (string)($item['item_type'] ?? 'Service'); ?>
                 <?php $currentItemType = $currentItemType === 'Product' ? 'Consumable' : $currentItemType; ?>
-                <?php foreach (['Drug', 'Consumable', 'Service'] as $type): ?>
+                <?php
+                $catalogueTypes = $permissionService->isAdministrator($currentUser)
+                    ? ['Drug', 'Consumable', 'Service']
+                    : ['Drug', 'Consumable'];
+                ?>
+                <?php foreach ($catalogueTypes as $type): ?>
                     <option value="<?= e($type) ?>" <?= $currentItemType === $type ? 'selected' : '' ?>><?= e($type) ?></option>
                 <?php endforeach; ?>
             </select>

@@ -19,6 +19,9 @@ final class LaboratoryResultTemplateService
                 ['platelets', 'PLT / Platelets', '10^9/L', null, 'number'],
             ]);
         }
+        if (str_contains($key, 'FULL TEST') || str_contains($key, 'FULL BODY')) {
+            return self::fullBodyTemplate();
+        }
         if (str_contains($key, 'TFT') || str_contains($key, 'THYROID FUNCTION')) {
             return self::template('Thyroid Function Test (TFT)', [
                 ['t3', 'T3 / Triiodothyronine', 'nmol/L', '1.023 – 3.07', 'number'],
@@ -137,14 +140,193 @@ final class LaboratoryResultTemplateService
         if (str_contains($key, 'BENZ-JONES')) return self::template('Urine Bence Jones Protein', [['method', 'Method', '', null, 'text'], ['result', 'Result', '', 'Not detected / detected or laboratory interpretation', 'text'], ['comment', 'Comment', '', null, 'textarea']]);
         if (str_contains($key, 'V.DRL') || str_contains($key, 'SYPHILIS')) return self::template('VDRL / Syphilis Screening', [['result', 'Result', '', 'Non-reactive / reactive', 'text'], ['titer', 'Titer', '', 'Report according to assay protocol', 'text'], ['comment', 'Comment', '', null, 'textarea']]);
         if (str_contains($key, 'AAFB') || str_contains($key, 'AABX') || str_contains($key, 'AAFSX')) return self::template('Acid-Fast Bacilli Smear', [['specimen', 'Specimen', '', null, 'text'], ['smear_result', 'Smear Result / Grade', '', 'Negative or grading according to microscopy protocol', 'text'], ['comment', 'Comment', '', null, 'textarea']]);
-        if (str_contains($key, 'FULL TEST') || str_contains($key, 'FULL ROUTINE') || str_contains($key, 'HALF ROUTINE')) return self::template('Routine Laboratory Panel', [['component', 'Test Component', '', null, 'text'], ['result_value', 'Result', '', null, 'text'], ['unit', 'Unit', '', null, 'text'], ['reference_range', 'Reference Range', '', 'Enter the laboratory/analyzer-specific interval', 'text'], ['comment', 'Comment', '', null, 'textarea']]);
+        if (str_contains($key, 'HALF ROUTINE') || str_contains($key, 'HALF BODY')) return self::halfBodyTemplate();
+        if (str_contains($key, 'FULL ROUTINE')) return self::fullRoutineTemplate();
         return null;
+    }
+
+    private static function halfBodyTemplate(): array
+    {
+        $fields = [
+            ['patient_name', 'Patient Name', '', null, 'text'],
+            ['patient_age_sex', 'Age / Sex', '', null, 'text'],
+            ['test_date', 'Date', '', null, 'date'],
+        ];
+        $addNumeric = static function (string $key, string $label, string $unit, string $reference, string $flags, array $options = []) use (&$fields): void {
+            $fields[] = [$key, $label, $unit, $reference, 'text'];
+            $fields[] = [$key . '_status', $label . ' - Status', '', $flags, 'select', ['' => 'Select status'] + $options];
+        };
+
+        $addNumeric('blood_pressure', 'Patient & Vital Signs - Blood Pressure (BP)', 'mmHg', '< 120 / 80 mmHg', 'Normal / High', ['Normal' => 'Normal', 'High' => 'High']);
+        $addNumeric('heart_rate', 'Patient & Vital Signs - Heart Rate (Pulse)', 'bpm', '60 - 100 bpm', 'Normal / Abnormal', ['Normal' => 'Normal', 'Abnormal' => 'Abnormal']);
+        $addNumeric('bmi', 'Patient & Vital Signs - Body Mass Index (BMI)', 'kg/m2', '18.5 - 24.9 kg/m2', 'Normal / Abnormal', ['Normal' => 'Normal', 'Abnormal' => 'Abnormal']);
+
+        $addNumeric('fbc_haemoglobin', '1. Full Blood Count - Hemoglobin (Hb)', 'g/dL', 'Male: 13.5 - 17.5; Female: 12.0 - 15.5', 'L / N / H', ['L' => 'Low', 'N' => 'Normal', 'H' => 'High']);
+        $addNumeric('fbc_pcv', '1. Full Blood Count - Packed Cell Volume (PCV)', '%', 'Male: 40 - 52%; Female: 36 - 48%', 'L / N / H', ['L' => 'Low', 'N' => 'Normal', 'H' => 'High']);
+        $addNumeric('fbc_wbc', '1. Full Blood Count - White Blood Cells (WBC)', 'x 10^9/L', '4.0 - 11.0 x 10^9/L', 'L / N / H', ['L' => 'Low', 'N' => 'Normal', 'H' => 'High']);
+        $addNumeric('fbc_platelets', '1. Full Blood Count - Platelets', 'x 10^9/L', '150 - 450 x 10^9/L', 'L / N / H', ['L' => 'Low', 'N' => 'Normal', 'H' => 'High']);
+
+        $addNumeric('fasting_blood_glucose', '2. Metabolic & Cholesterol - Fasting Blood Glucose', 'mmol/L', '3.9 - 5.5 mmol/L (70 - 99 mg/dL)', 'L / N / H', ['L' => 'Low', 'N' => 'Normal', 'H' => 'High']);
+        $addNumeric('total_cholesterol', '2. Metabolic & Cholesterol - Total Cholesterol', 'mmol/L', '< 5.2 mmol/L (< 200 mg/dL)', 'N / H', ['N' => 'Normal', 'H' => 'High']);
+        $addNumeric('triglycerides', '2. Metabolic & Cholesterol - Triglycerides', 'mmol/L', '< 1.7 mmol/L (< 150 mg/dL)', 'N / H', ['N' => 'Normal', 'H' => 'High']);
+
+        $addNumeric('creatinine', '3. Basic Organ & Urine - Creatinine (Kidney)', 'umol/L', '60 - 110 umol/L (0.7 - 1.2 mg/dL)', 'L / N / H', ['L' => 'Low', 'N' => 'Normal', 'H' => 'High']);
+        $addNumeric('alt_sgpt', '3. Basic Organ & Urine - ALT / SGPT (Liver)', 'U/L', '7 - 56 U/L', 'N / H', ['N' => 'Normal', 'H' => 'High']);
+        $addNumeric('urine_protein_glucose', '3. Basic Organ & Urine - Urine Protein / Glucose', '', 'Negative / Nil', 'Normal / Abnormal', ['Normal' => 'Normal', 'Abnormal' => 'Abnormal']);
+        $addNumeric('urine_pus_cells', '3. Basic Organ & Urine - Urine Pus Cells', '/ hpf', '0 - 2 / hpf', 'Normal / Abnormal', ['Normal' => 'Normal', 'Abnormal' => 'Abnormal']);
+
+        $fields[] = ['half_body_comments', 'Additional Half Body Test Comments', '', null, 'textarea'];
+        self::appendBloodGroupAndScreening($fields, 'half');
+        self::appendUrinalysis($fields, 'half');
+        self::appendPcv($fields, 'half');
+        return self::template('Half Body Test / Patient and Basic Screening Panel', $fields);
+    }
+
+    private static function fullRoutineTemplate(): array
+    {
+        $fields = [
+            ['component', 'Current Routine Panel - Test Component', '', null, 'text'],
+            ['result_value', 'Current Routine Panel - Result', '', null, 'text'],
+            ['unit', 'Current Routine Panel - Unit', '', null, 'text'],
+            ['reference_range', 'Current Routine Panel - Reference Range', '', 'Enter the laboratory/analyzer-specific interval', 'text'],
+            ['comment', 'Current Routine Panel - Comment', '', null, 'textarea'],
+        ];
+        self::appendFbc($fields, 'full_routine');
+        self::appendBloodGroupAndScreening($fields, 'full_routine');
+        self::appendUrinalysis($fields, 'full_routine');
+        self::appendPcv($fields, 'full_routine');
+        self::appendElectrolytesUreaCreatinine($fields, 'full_routine');
+        self::appendLiverFunction($fields, 'full_routine');
+        return self::template('Full Routine Laboratory Panel', $fields);
+    }
+
+    private static function appendFbc(array &$fields, string $prefix): void
+    {
+        $fields[] = [$prefix . '_fbc_haemoglobin', 'Full Blood Count - Hemoglobin (Hb)', 'g/dL', 'Male: 13.5 - 17.5; Female: 12.0 - 15.5', 'number'];
+        $fields[] = [$prefix . '_fbc_pcv', 'Full Blood Count - Packed Cell Volume (PCV)', '%', 'Male: 40 - 52%; Female: 36 - 48%', 'number'];
+        $fields[] = [$prefix . '_fbc_wbc', 'Full Blood Count - White Blood Cells (WBC)', 'x 10^9/L', '4.0 - 11.0 x 10^9/L', 'number'];
+        $fields[] = [$prefix . '_fbc_platelets', 'Full Blood Count - Platelets', 'x 10^9/L', '150 - 450 x 10^9/L', 'number'];
+    }
+
+    private static function appendBloodGroupAndScreening(array &$fields, string $prefix): void
+    {
+        $fields[] = [$prefix . '_blood_group', 'Blood Group / ABO-Rh', '', 'Record ABO and Rh group', 'text'];
+        foreach ([
+            ['rvs', 'RVS / HIV I & II', 'Non-Reactive'],
+            ['hcv', 'HCV / Anti-HCV', 'Non-Reactive'],
+            ['hbsag', 'HBsAg (Hepatitis B)', 'Non-Reactive'],
+        ] as [$key, $label, $reference]) {
+            $fields[] = [$prefix . '_' . $key, $label, '', $reference, 'select', [
+                '' => 'Select result', 'Reactive' => 'Reactive', 'Non-Reactive' => 'Non-Reactive',
+            ]];
+        }
+    }
+
+    private static function appendUrinalysis(array &$fields, string $prefix): void
+    {
+        $fields[] = [$prefix . '_urine_colour', 'Urinalysis - Colour', '', 'Laboratory observation', 'text'];
+        $fields[] = [$prefix . '_urine_appearance', 'Urinalysis - Appearance', '', 'Clear / hazy / turbid as observed', 'text'];
+        $fields[] = [$prefix . '_urine_specific_gravity', 'Urinalysis - Specific Gravity', '', 'Laboratory/analyzer-specific', 'text'];
+        $fields[] = [$prefix . '_urine_ph', 'Urinalysis - pH', '', 'Laboratory/analyzer-specific', 'text'];
+        $fields[] = [$prefix . '_urine_protein', 'Urinalysis - Protein', '', 'Negative / trace / positive', 'text'];
+        $fields[] = [$prefix . '_urine_glucose', 'Urinalysis - Glucose', '', 'Negative / trace / positive', 'text'];
+        $fields[] = [$prefix . '_urine_ketones', 'Urinalysis - Ketones', '', 'Negative / trace / positive', 'text'];
+        $fields[] = [$prefix . '_urine_blood', 'Urinalysis - Blood', '', 'Negative / trace / positive', 'text'];
+        $fields[] = [$prefix . '_urine_nitrite', 'Urinalysis - Nitrite', '', 'Negative / positive', 'text'];
+        $fields[] = [$prefix . '_urine_leukocyte_esterase', 'Urinalysis - Leukocyte Esterase', '', 'Negative / positive', 'text'];
+        $fields[] = [$prefix . '_urine_microscopy', 'Urinalysis - Microscopy (RBC/WBC/Casts/Crystals)', '', null, 'textarea'];
+    }
+
+    private static function appendPcv(array &$fields, string $prefix): void
+    {
+        $fields[] = [$prefix . '_pcv_hct', 'Packed Cell Volume (PCV / HCT)', '%', 'Male: 40 - 52%; Female: 36 - 48%', 'number'];
+    }
+
+    private static function appendElectrolytesUreaCreatinine(array &$fields, string $prefix): void
+    {
+        $fields[] = [$prefix . '_e_u_cr_urea', 'E/U/Cr - Urea', 'mmol/L', '2.5 - 7.1 mmol/L (15 - 42 mg/dL)', 'number'];
+        $fields[] = [$prefix . '_e_u_cr_creatinine', 'E/U/Cr - Creatinine', 'umol/L', '60 - 110 umol/L (0.7 - 1.2 mg/dL)', 'number'];
+        $fields[] = [$prefix . '_e_u_cr_sodium', 'E/U/Cr - Sodium (Na+)', 'mmol/L', '135 - 145 mmol/L', 'number'];
+        $fields[] = [$prefix . '_e_u_cr_potassium', 'E/U/Cr - Potassium (K+)', 'mmol/L', '3.5 - 5.0 mmol/L', 'number'];
+        $fields[] = [$prefix . '_e_u_cr_chloride', 'E/U/Cr - Chloride (Cl-)', 'mmol/L', '98 - 106 mmol/L', 'number'];
+        $fields[] = [$prefix . '_e_u_cr_bicarbonate', 'E/U/Cr - Bicarbonate (HCO3-)', 'mmol/L', '22 - 29 mmol/L', 'number'];
+    }
+
+    private static function appendLiverFunction(array &$fields, string $prefix): void
+    {
+        $fields[] = [$prefix . '_lft_alt', 'LFT - ALT (SGPT)', 'U/L', '7 - 56 U/L', 'number'];
+        $fields[] = [$prefix . '_lft_ast', 'LFT - AST (SGOT)', 'U/L', '10 - 40 U/L', 'number'];
+        $fields[] = [$prefix . '_lft_alp', 'LFT - Alkaline Phosphatase (ALP)', 'U/L', '44 - 147 U/L; use local age-specific range', 'number'];
+        $fields[] = [$prefix . '_lft_total_bilirubin', 'LFT - Total Bilirubin', 'umol/L', '3 - 17 umol/L (0.2 - 1.0 mg/dL)', 'number'];
+        $fields[] = [$prefix . '_lft_direct_bilirubin', 'LFT - Direct Bilirubin', 'umol/L', '0 - 5 umol/L; use local laboratory range', 'number'];
+        $fields[] = [$prefix . '_lft_albumin', 'LFT - Albumin', 'g/L', '35 - 50 g/L (3.5 - 5.0 g/dL)', 'number'];
+    }
+
+    private static function fullBodyTemplate(): array
+    {
+        $fields = [];
+        $addNumeric = static function (string $key, string $label, string $unit, string $reference, string $flags = 'L / N / H') use (&$fields): void {
+            $fields[] = [$key, $label, $unit, $reference, 'number'];
+            $fields[] = [$key . '_flag', $label . ' - Flag', '', $flags, 'select', ['' => 'Select flag', 'L' => 'Low', 'N' => 'Normal', 'H' => 'High']];
+        };
+        $addText = static function (string $key, string $label, string $reference, array $options = []) use (&$fields): void {
+            $fields[] = [$key, $label, '', $reference, $options === [] ? 'text' : 'select', $options];
+        };
+
+        $addNumeric('fbc_haemoglobin', '1. Full Blood Count - Hemoglobin (Hb)', 'g/dL', 'Male: 13.5 - 17.5; Female: 12.0 - 15.5');
+        $addNumeric('fbc_pcv', '1. Full Blood Count - Packed Cell Volume (PCV)', '%', 'Male: 40 - 52%; Female: 36 - 48%');
+        $addNumeric('fbc_wbc', '1. Full Blood Count - White Blood Cells (WBC)', 'x 10^9/L', '4.0 - 11.0 x 10^9/L');
+        $addNumeric('fbc_platelets', '1. Full Blood Count - Platelets', 'x 10^9/L', '150 - 450 x 10^9/L');
+
+        $addNumeric('blood_sugar_fasting', '2. Blood Sugar - Fasting Blood Glucose', 'mmol/L', '3.9 - 5.5 mmol/L (70 - 99 mg/dL)');
+        $addNumeric('blood_sugar_hba1c', '2. Blood Sugar - HbA1c (3-Month Average)', '%', '< 5.7%; Prediabetes: 5.7 - 6.4%', 'N / H');
+
+        $addNumeric('lipid_total_cholesterol', '3. Lipid Profile - Total Cholesterol', 'mmol/L', '< 5.2 mmol/L (< 200 mg/dL)', 'N / H');
+        $addNumeric('lipid_ldl', '3. Lipid Profile - LDL (Bad Cholesterol)', 'mmol/L', '< 2.6 mmol/L (< 100 mg/dL)', 'N / H');
+        $addNumeric('lipid_hdl', '3. Lipid Profile - HDL (Good Cholesterol)', 'mmol/L', 'Male: > 1.0 mmol/L (> 40 mg/dL); Female: > 1.3 mmol/L (> 50 mg/dL)', 'L / N');
+        $addNumeric('lipid_triglycerides', '3. Lipid Profile - Triglycerides', 'mmol/L', '< 1.7 mmol/L (< 150 mg/dL)', 'N / H');
+
+        $addNumeric('kidney_creatinine', '4. Kidney Function - Creatinine', 'umol/L', '60 - 110 umol/L (0.7 - 1.2 mg/dL)');
+        $addNumeric('kidney_urea', '4. Kidney Function - Urea', 'mmol/L', '2.5 - 7.1 mmol/L (15 - 42 mg/dL)');
+        $addNumeric('kidney_sodium', '4. Kidney Function - Sodium (Na+)', 'mmol/L', '135 - 145 mmol/L');
+        $addNumeric('kidney_potassium', '4. Kidney Function - Potassium (K+)', 'mmol/L', '3.5 - 5.0 mmol/L');
+
+        $addNumeric('lft_alt', '5. Liver Function - ALT (SGPT)', 'U/L', '7 - 56 U/L', 'N / H');
+        $addNumeric('lft_ast', '5. Liver Function - AST (SGOT)', 'U/L', '10 - 40 U/L', 'N / H');
+        $addNumeric('lft_total_bilirubin', '5. Liver Function - Total Bilirubin', 'umol/L', '3 - 17 umol/L (0.2 - 1.0 mg/dL)', 'N / H');
+        $addNumeric('lft_albumin', '5. Liver Function - Albumin', 'g/L', '35 - 50 g/L (3.5 - 5.0 g/dL)');
+
+        $addNumeric('tft_tsh', '6. Thyroid Function - TSH', 'mIU/L', '0.4 - 4.0 mIU/L');
+        $addNumeric('tft_ft4', '6. Thyroid Function - Free T4 (FT4)', 'pmol/L', '12 - 22 pmol/L (0.9 - 1.7 ng/dL)');
+        $addNumeric('tft_ft3', '6. Thyroid Function - Free T3 (FT3)', 'pmol/L', '3.1 - 6.8 pmol/L (2.0 - 4.4 pg/mL)');
+
+        $addText('diagnostic_urine_protein_glucose', '7. Urinalysis - Urine Protein / Glucose', 'Negative / Nil');
+        $addText('diagnostic_urine_cells', '7. Urinalysis - Urine Pus Cells / RBCs', '0 - 2 / hpf (Negative)');
+        $addText('diagnostic_hbsag', '7. Infectious Screening - HBsAg (Hepatitis B)', 'Non-Reactive', ['' => 'Select result', 'Reactive' => 'Reactive', 'Non-Reactive' => 'Non-Reactive']);
+        $addText('diagnostic_hcv', '7. Infectious Screening - Anti-HCV (Hepatitis C)', 'Non-Reactive', ['' => 'Select result', 'Reactive' => 'Reactive', 'Non-Reactive' => 'Non-Reactive']);
+        $addText('diagnostic_hiv', '7. Infectious Screening - HIV I & II', 'Non-Reactive', ['' => 'Select result', 'Reactive' => 'Reactive', 'Non-Reactive' => 'Non-Reactive']);
+        $addText('diagnostic_ecg', '7. Diagnostic Summary - Electrocardiogram (ECG)', 'Normal sinus rhythm');
+        $addText('diagnostic_chest_xray', '7. Diagnostic Summary - Chest X-Ray', 'Clear lung fields, normal heart size');
+
+        $addNumeric('preventive_psa', '8. Preventive Screening - PSA (Prostate)', 'ng/mL', '< 4.0 ng/mL', 'N / H');
+        $addText('preventive_pap_hpv', '8. Preventive Screening - Pap Smear / HPV', 'Normal / Abnormal', ['' => 'Select result', 'Normal' => 'Normal', 'Abnormal' => 'Abnormal']);
+        $addText('preventive_mammogram', '8. Preventive Screening - Mammogram', 'BI-RADS category');
+        $addText('preventive_stool', '8. Preventive Screening - Stool FIT / Colonoscopy', 'Negative / Positive / Normal', ['' => 'Select result', 'Negative' => 'Negative', 'Positive' => 'Positive', 'Normal' => 'Normal']);
+        $addNumeric('preventive_dexa', '8. Preventive Screening - DEXA Bone Scan T-Score', '', '> -1.0', 'N / H');
+
+        $fields[] = ['full_body_comments', 'Additional Full Body Test Comments', '', null, 'textarea'];
+        self::appendBloodGroupAndScreening($fields, 'full_test');
+        self::appendUrinalysis($fields, 'full_test');
+        self::appendPcv($fields, 'full_test');
+        self::appendElectrolytesUreaCreatinine($fields, 'full_test');
+        self::appendLiverFunction($fields, 'full_test');
+        return self::template('Full Body Test / Comprehensive Screening Panel', $fields);
     }
 
     private static function template(string $title, array $fields): array
     {
         return ['title' => $title, 'fields' => array_map(static fn(array $field): array => [
-            'key' => $field[0], 'label' => $field[1], 'unit' => $field[2], 'reference' => $field[3], 'type' => $field[4],
+            'key' => $field[0], 'label' => $field[1], 'unit' => $field[2], 'reference' => $field[3], 'type' => $field[4], 'options' => $field[5] ?? [],
         ], $fields)];
     }
 }

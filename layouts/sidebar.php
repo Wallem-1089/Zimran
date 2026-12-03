@@ -464,6 +464,12 @@ $sidebarBranding = appBranding($pdo ?? null);
 
                 </li>
 
+                <?php if ($sidebarDepartment === 'Nursing' && $sidebarPermissionService->hasPermission('view_dressing_requests', $currentUser)): ?>
+                    <li class="sidebar-subitem">
+                        <a href="<?= e($baseUrl) ?>/modules/nursing/dressing_requests.php">Dressing Requests</a>
+                    </li>
+                <?php endif; ?>
+
             <?php endif; ?>
 
             <?php if ($canAccessEmergencySidebar && $sidebarDepartment !== 'Emergency'): ?>
@@ -611,6 +617,12 @@ $sidebarBranding = appBranding($pdo ?? null);
                     </a>
 
                 </li>
+
+                <?php if ($sidebarPermissionService->hasPermission('view_approved_budgets', $currentUser)): ?>
+                    <li class="sidebar-subitem">
+                        <a href="<?= e($baseUrl) ?>/modules/accounts/budgets.php">Approved HR Budgets</a>
+                    </li>
+                <?php endif; ?>
 
             <?php endif; ?>
 

@@ -82,6 +82,16 @@ require __DIR__ . '/../../layouts/sidebar.php';
                     </select>
                 </div>
                 <div class="form-group">
+                    <label for="receiving_bank">Receiving Bank <span class="required">*</span></label>
+                    <select id="receiving_bank" name="receiving_bank" required>
+                        <option value="">Select bank</option>
+                        <?php foreach (['Moniepoint', 'Zenith', 'FirstBank', 'Keystone', 'UBA'] as $bank): ?>
+                            <option value="<?= e($bank) ?>"><?= e($bank) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="text-muted">Required for Transfer payments.</small>
+                </div>
+                <div class="form-group">
                     <label for="reference">Reference <span class="required">*</span></label>
                     <input id="reference" name="reference" inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="Enter 5 digits" title="Enter exactly 5 digits" required>
                 </div>
@@ -93,6 +103,21 @@ require __DIR__ . '/../../layouts/sidebar.php';
                     <button class="btn-primary" type="submit">Save Payment</button>
                 </div>
             </form>
+            <script>
+                (() => {
+                    const method = document.getElementById('payment_method');
+                    const bank = document.getElementById('receiving_bank');
+                    if (!method || !bank) return;
+                    const syncBank = () => {
+                        const isTransfer = method.value === 'Transfer';
+                        bank.disabled = !isTransfer;
+                        bank.required = isTransfer;
+                        if (!isTransfer) bank.value = '';
+                    };
+                    method.addEventListener('change', syncBank);
+                    syncBank();
+                })();
+            </script>
         <?php endif; ?>
     </div>
 </main>

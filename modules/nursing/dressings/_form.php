@@ -30,6 +30,9 @@ for ($i = count($stockItemRows); $i < 2; $i++) {
     <?= csrfField() ?>
     <input type="hidden" name="visit_id" value="<?= (int)$visit['id'] ?>">
     <input type="hidden" name="patient_id" value="<?= (int)$visit['patient_id'] ?>">
+    <?php if (!empty($dressingRecord['dressing_request_id'])): ?>
+        <input type="hidden" name="dressing_request_id" value="<?= (int)$dressingRecord['dressing_request_id'] ?>">
+    <?php endif; ?>
     <?php if (!empty($dressingRecord['id'])): ?>
         <input type="hidden" name="id" value="<?= (int)$dressingRecord['id'] ?>">
     <?php endif; ?>

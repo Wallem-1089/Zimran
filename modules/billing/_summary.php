@@ -386,6 +386,7 @@ foreach ($billingDiscounts as $discount) {
                         <th>Date</th>
                         <th>Amount</th>
                         <th>Method</th>
+                        <th>Bank</th>
                         <th>Status</th>
                         <th>Received By</th>
                         <th>Actions</th>
@@ -398,6 +399,7 @@ foreach ($billingDiscounts as $discount) {
                             <td><?= e((string)($payment['created_at'] ?? '-')) ?></td>
                             <td>&#8358;<?= e((string)($payment['display_amount'] ?? '0.00')) ?></td>
                             <td><?= e((string)($payment['payment_method'] ?? '-')) ?></td>
+                            <td><?= e((string)($payment['receiving_bank'] ?? '-')) ?></td>
                             <td><?= e((string)($payment['status'] ?? 'Active')) ?></td>
                             <td><?= e((string)($payment['received_by_name'] ?? '-')) ?></td>
                             <td>

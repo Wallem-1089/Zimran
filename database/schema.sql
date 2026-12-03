@@ -2377,16 +2377,21 @@ INSERT INTO permissions (permission_key, permission_name, module, description, i
 SELECT 'manage_billable_item_status', 'Manage Billable Item Status', 'Accounts', 'Activate and deactivate price catalogue items.', 1
 WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE permission_key = 'manage_billable_item_status');
 
+INSERT INTO permissions (permission_key, permission_name, module, description, is_active)
+SELECT 'view_approved_budgets', 'View Approved Budgets', 'Finance', 'View budgets approved by Human Resources.', 1
+WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE permission_key = 'view_approved_budgets');
+
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id
 FROM roles r
 INNER JOIN permissions p
-WHERE r.role_name = 'Accountant'
+WHERE r.role_name IN ('Accounts', 'Accountant')
   AND p.permission_key IN (
       'view_billable_items',
       'create_billable_items',
       'edit_billable_items',
-      'manage_billable_item_status'
+      'manage_billable_item_status',
+      'view_approved_budgets'
   );
 
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
@@ -2481,6 +2486,7 @@ CREATE TABLE payments (
     patient_id INT NOT NULL,
     amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     payment_method ENUM('Cash','Card','Transfer','Other') NOT NULL,
+    receiving_bank ENUM('Moniepoint','Zenith','FirstBank','Keystone','UBA') NULL,
     reference TEXT NULL,
     notes TEXT NULL,
     status ENUM('Active','Cancelled') NOT NULL DEFAULT 'Active',
@@ -2493,6 +2499,7 @@ CREATE TABLE payments (
     KEY idx_payments_invoice (invoice_id),
     KEY idx_payments_visit (visit_id),
     KEY idx_payments_patient (patient_id),
+    KEY idx_payments_receiving_bank (receiving_bank),
     KEY idx_payments_status (status),
     KEY idx_payments_received_by (received_by),
     KEY idx_payments_cancelled_by (cancelled_by),
@@ -3364,6 +3371,27 @@ WHERE records.role_name = 'Records Officer'
 INSERT INTO permissions (permission_key, permission_name, module, description, is_active)
 SELECT 'use_consultation_handwriting', 'Use Handwriting Entry Mode', 'Clinical Entry', 'Use the handwriting/touch-pad entry mode on supported narrative forms.', 1
 WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE permission_key = 'use_consultation_handwriting');
+
+INSERT INTO permissions (permission_key, permission_name, module, description, is_active)
+SELECT 'view_dressing_requests', 'View Dressing Requests', 'Nursing', 'View doctor requests for nursing dressing care.', 1
+WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE permission_key = 'view_dressing_requests');
+
+INSERT INTO permissions (permission_key, permission_name, module, description, is_active)
+SELECT 'create_dressing_request', 'Create Dressing Request', 'Nursing', 'Request dressing care from Nursing.', 1
+WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE permission_key = 'create_dressing_request');
+
+INSERT INTO permissions (permission_key, permission_name, module, description, is_active)
+SELECT 'process_dressing_request', 'Process Dressing Request', 'Nursing', 'Process and complete dressing requests.', 1
+WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE permission_key = 'process_dressing_request');
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r INNER JOIN permissions p
+WHERE r.role_name IN ('Doctor', 'Emergency Doctor') AND p.permission_key = 'create_dressing_request';
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r INNER JOIN permissions p
+WHERE r.role_name IN ('Nurse', 'Emergency Nurse', 'Triage Nurse')
+  AND p.permission_key IN ('view_dressing_requests', 'process_dressing_request');
 
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id

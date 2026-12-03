@@ -1001,6 +1001,23 @@ function hmsBillableItemOptions(PDO $pdo, ?int $departmentId = null, ?array $ite
             $where[] = 'LOWER(COALESCE(item_type, \'\')) IN (' . implode(',', $typePlaceholders) . ')';
         }
 
+        // Patient registration, renewal, and Family Card charges are handled
+        // through the Accounts registration queues, not clinical department
+        // requests. Keep them out of every department request selector.
+        $where[] = "NOT (
+            LOWER(COALESCE(item_code, '')) LIKE 'reg-%'
+            OR LOWER(COALESCE(item_name, '')) LIKE '%registration%'
+            OR LOWER(COALESCE(item_name, '')) LIKE '%renewal%'
+            OR LOWER(COALESCE(item_name, '')) LIKE '%family card%'
+            OR (
+                department_id IS NULL
+                AND (
+                    LOWER(COALESCE(item_code, '')) LIKE '%emergency%'
+                    OR LOWER(COALESCE(item_name, '')) LIKE '%medical report%'
+                )
+            )
+        )";
+
         $stmt = $pdo->prepare(
             'SELECT id, item_code, item_name, unit_price
              FROM billable_items

@@ -27,6 +27,9 @@ class AccountsService
             if ($payload['errors'] !== []) {
                 return $this->failure($payload['errors']);
             }
+            if (!$this->permissionService->canCreateBillableItemType((string)$payload['data']['item_type'], $user)) {
+                return $this->failure(['Accounts can create only Drug and Consumable price items.']);
+            }
 
             $this->pdo->beginTransaction();
 
@@ -149,6 +152,10 @@ class AccountsService
             if ($payload['errors'] !== []) {
                 $this->rollback();
                 return $this->failure($payload['errors']);
+            }
+            if (!$this->permissionService->canEditBillableItemType((string)$payload['data']['item_type'], $user)) {
+                $this->rollback();
+                return $this->failure(['Accounts can edit only Drug and Consumable price items.']);
             }
 
             if ($payload['data']['item_code'] !== $existing['item_code']

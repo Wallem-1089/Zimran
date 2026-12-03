@@ -22,6 +22,11 @@ if (!$item) {
     exit('Billable item not found.');
 }
 
+if (!$permissionService->canEditBillableItemType((string)($item['item_type'] ?? ''), $currentUser)) {
+    http_response_code(403);
+    exit('You are not allowed to edit this billable item type.');
+}
+
 if (trim((string)($_SESSION['error_message'] ?? '')) !== '') {
     // no-op; preserve any existing error message
 }
@@ -61,4 +66,3 @@ require __DIR__ . '/../../layouts/sidebar.php';
 </main>
 <?php require __DIR__ . '/../../layouts/footer.php'; ?>
 </div>
-

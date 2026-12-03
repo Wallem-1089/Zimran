@@ -5,12 +5,14 @@ declare(strict_types=1);
 require_once __DIR__ . '/AuditService.php';
 require_once __DIR__ . '/PatientStockUsageService.php';
 require_once __DIR__ . '/PermissionService.php';
+require_once __DIR__ . '/ClinicalBillingGateService.php';
 
 class DressingRecordService
 {
     private AuditService $auditService;
     private PermissionService $permissionService;
     private PatientStockUsageService $patientStockUsageService;
+    private ClinicalBillingGateService $billingGateService;
 
     public function __construct(
         private PDO $pdo,
@@ -27,6 +29,7 @@ class DressingRecordService
             $this->auditService,
             $this->permissionService
         );
+        $this->billingGateService = new ClinicalBillingGateService($pdo);
     }
 
     public function create(array $data, array $user): array
@@ -35,6 +38,20 @@ class DressingRecordService
             $this->pdo->beginTransaction();
 
             $visit = $this->lockVisit((int)($data['visit_id'] ?? 0));
+            $dressingRequestId = (int)($data['dressing_request_id'] ?? 0);
+            $dressingRequest = $dressingRequestId > 0 ? $this->getDressingRequest($dressingRequestId) : null;
+            if ($dressingRequestId > 0 && (!$dressingRequest || (int)$dressingRequest['visit_id'] !== (int)$visit['id'])) {
+                $this->rollback();
+                return $this->failure(['Dressing request does not match this encounter.']);
+            }
+            if ($dressingRequestId > 0 && (string)($dressingRequest['status'] ?? '') === 'Completed') {
+                $this->rollback();
+                return $this->failure(['This dressing request has already been completed.']);
+            }
+            if ($dressingRequestId > 0) {
+                $billingErrors = $this->billingGateService->processingErrors('Dressing', $dressingRequestId, (int)$visit['id'], $user);
+                if ($billingErrors !== []) { $this->rollback(); return $this->failure($billingErrors); }
+            }
             $errors = $this->validateMutation($visit, $user, 'create_nursing');
             if (isset($data['patient_id']) && (int)$data['patient_id'] !== (int)$visit['patient_id']) {
                 $errors[] = 'Patient and encounter do not match.';
@@ -69,6 +86,10 @@ class DressingRecordService
             ]);
 
             $recordId = (int)$this->pdo->lastInsertId();
+            if ($dressingRequestId > 0) {
+                $stmt = $this->pdo->prepare("UPDATE dressing_requests SET status='Completed', completed_record_id=:record_id, completed_by=:user_id, completed_at=NOW(), updated_at=NOW() WHERE id=:id");
+                $stmt->execute([':record_id' => $recordId, ':user_id' => (int)$user['id'], ':id' => $dressingRequestId]);
+            }
             $stockUsageRows = $this->prepareStockUsageRows($data, $payload['data']['wound_site']);
             if ($stockUsageRows['errors'] !== []) {
                 $this->rollback();
@@ -313,6 +334,13 @@ class DressingRecordService
         $stmt->execute([':id' => $recordId]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
+    }
+
+    private function getDressingRequest(int $requestId): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM dressing_requests WHERE id = :id LIMIT 1');
+        $stmt->execute([':id' => $requestId]);
+        return ($row = $stmt->fetch(PDO::FETCH_ASSOC)) ?: null;
     }
 
     private function visitById(int $visitId): ?array

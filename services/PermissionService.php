@@ -2108,6 +2108,28 @@ class PermissionService
             || $this->hasPermission('edit_billable_items', $user);
     }
 
+    public function canCreateBillableItemType(string $itemType, ?array $user = null): bool
+    {
+        $user = $user ?? $this->currentUser();
+        if (!$user || !$this->canCreateBillableItems($user)) {
+            return false;
+        }
+
+        return $this->isAdministrator($user)
+            || in_array(trim($itemType), ['Drug', 'Consumable'], true);
+    }
+
+    public function canEditBillableItemType(string $itemType, ?array $user = null): bool
+    {
+        $user = $user ?? $this->currentUser();
+        if (!$user || !$this->canEditBillableItems($user)) {
+            return false;
+        }
+
+        return $this->isAdministrator($user)
+            || in_array(trim($itemType), ['Drug', 'Consumable'], true);
+    }
+
     public function canManageBillableItemStatus(?array $user = null): bool
     {
         $user = $user ?? $this->currentUser();

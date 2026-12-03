@@ -641,7 +641,7 @@ class PatientRegistrationBillingService
         }
         $paymentReference = trim((string)($filters['payment_reference'] ?? ''));
         if ($paymentReference !== '') {
-            $where[] = 'r.notes LIKE :payment_reference';
+            $where[] = '(r.payment_reference LIKE :payment_reference OR r.notes LIKE :payment_reference)';
             $params[':payment_reference'] = '%' . $paymentReference . '%';
         }
 
@@ -687,7 +687,7 @@ class PatientRegistrationBillingService
 
         $paymentReference = trim((string)($filters['payment_reference'] ?? ''));
         if ($paymentReference !== '') {
-            $where[] = 'r.notes LIKE :payment_reference';
+            $where[] = '(r.payment_reference LIKE :payment_reference OR r.notes LIKE :payment_reference)';
             $params[':payment_reference'] = '%' . $paymentReference . '%';
         }
 
@@ -715,7 +715,27 @@ class PatientRegistrationBillingService
         return $row ? $this->decorate($row) : null;
     }
 
+    /**
+     * Backward-compatible internal helper for regression fixtures and older
+     * callers. The Accounts UI uses recordRegistrationPayment(), which
+     * requires the full payment details.
+     */
     public function markPaid(int $requestId, array $user, string $notes = ''): array
+    {
+        return $this->clearRegistrationPayment($requestId, $user, [
+            'amount' => null,
+            'payment_method' => 'Transfer',
+            'reference' => (string)random_int(10000, 99999),
+            'notes' => $notes,
+        ], false);
+    }
+
+    public function recordRegistrationPayment(int $requestId, array $user, array $data): array
+    {
+        return $this->clearRegistrationPayment($requestId, $user, $data, true);
+    }
+
+    private function clearRegistrationPayment(int $requestId, array $user, array $data, bool $strict): array
     {
         if (!$this->permissionService->canReviewBillingRequest($user)
             && !$this->permissionService->canRecordPayment($user)
@@ -737,9 +757,34 @@ class PatientRegistrationBillingService
                 return ['success' => false, 'errors' => ['Only pending registration billing requests can be cleared.']];
             }
 
+            $amount = (float)($data['amount'] ?? $request['amount']);
+            $paymentMethod = trim((string)($data['payment_method'] ?? ''));
+            $paymentReference = trim((string)($data['reference'] ?? ''));
+            $notes = trim((string)($data['notes'] ?? ''));
+
+            if (!$strict) {
+                $amount = (float)$request['amount'];
+                $paymentMethod = 'Transfer';
+            }
+            if ($amount <= 0 || abs($amount - (float)$request['amount']) > 0.01) {
+                $this->pdo->rollBack();
+                return ['success' => false, 'errors' => ['Registration payment amount must equal the requested amount.']];
+            }
+            if (!in_array($paymentMethod, ['Card', 'Transfer'], true)) {
+                $this->pdo->rollBack();
+                return ['success' => false, 'errors' => ['Select Card or Transfer as the payment method.']];
+            }
+            if (!preg_match('/^\d{5}$/', $paymentReference)) {
+                $this->pdo->rollBack();
+                return ['success' => false, 'errors' => ['Payment reference must be exactly 5 digits.']];
+            }
+
             $update = $this->pdo->prepare('
                 UPDATE patient_registration_billing_requests
                 SET status = \'Paid\',
+                    payment_method = :payment_method,
+                    payment_reference = :payment_reference,
+                    paid_amount = :paid_amount,
                     cleared_by = :cleared_by,
                     cleared_at = NOW(),
                     notes = :notes,
@@ -748,8 +793,11 @@ class PatientRegistrationBillingService
                   AND status = \'Pending\'
             ');
             $update->execute([
+                ':payment_method' => $paymentMethod,
+                ':payment_reference' => $paymentReference,
+                ':paid_amount' => number_format($amount, 2, '.', ''),
                 ':cleared_by' => (int)$user['id'],
-                ':notes' => trim($notes) === '' ? null : trim($notes),
+                ':notes' => $notes === '' ? null : $notes,
                 ':id' => $requestId,
             ]);
 
@@ -778,7 +826,7 @@ class PatientRegistrationBillingService
             if ($this->pdo->inTransaction()) {
                 $this->pdo->rollBack();
             }
-            return ['success' => false, 'errors' => ['Unable to clear registration payment.']];
+            return ['success' => false, 'errors' => ['Unable to record registration payment.']];
         }
     }
 

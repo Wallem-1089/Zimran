@@ -118,7 +118,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                             <th>Status</th>
                             <th>Requested</th>
                             <th>Cleared</th>
-                            <th>Reference / Notes</th>
+                            <th>Payment Details</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -132,7 +132,13 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                 <td><?= e((string)$request['status']) ?></td>
                                 <td><?= e((string)$request['requested_at']) ?><br><small><?= e((string)($request['requested_by_name'] ?? '-')) ?></small></td>
                                 <td><?= e((string)($request['cleared_at'] ?? '-')) ?><br><small><?= e((string)($request['cleared_by_name'] ?? '')) ?></small></td>
-                                <td><?= e((string)($request['notes'] ?? '-')) ?></td>
+                                <td>
+                                    <?php if ((string)$request['status'] === 'Paid'): ?>
+                                        <?= e((string)($request['payment_method'] ?? '-')) ?> /
+                                        <?= e((string)($request['payment_reference'] ?? '-')) ?><br>
+                                    <?php endif; ?>
+                                    <?= e((string)($request['notes'] ?? '-')) ?>
+                                </td>
                                 <td>
                                     <?php if ((int)($request['patient_id'] ?? 0) > 0): ?><a class="btn-secondary btn-sm" href="../patients/view.php?id=<?= (int)$request['patient_id'] ?>">Patient</a><?php endif; ?>
                                     <?php if (!empty($request['family_card_id'])): ?><a class="btn-secondary btn-sm" href="../family_cards/view.php?id=<?= (int)$request['family_card_id'] ?>">Family Profile</a><?php endif; ?>
@@ -140,8 +146,14 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                         <form method="post" action="registration_request_pay.php" class="inline-form">
                                             <?= csrfField() ?>
                                             <input type="hidden" name="request_id" value="<?= (int)$request['id'] ?>">
-                                            <input name="notes" placeholder="Payment reference / notes">
-                                            <button class="btn-primary btn-sm" type="submit">Mark Paid</button>
+                                            <input name="amount" type="number" min="0.01" step="0.01" value="<?= e((string)$request['amount']) ?>" required aria-label="Payment amount">
+                                            <select name="payment_method" required aria-label="Payment method">
+                                                <option value="Card">Card</option>
+                                                <option value="Transfer">Transfer</option>
+                                            </select>
+                                            <input name="reference" inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="5-digit reference" title="Enter exactly 5 digits" required aria-label="Payment reference">
+                                            <input name="notes" placeholder="Optional notes" aria-label="Payment notes">
+                                            <button class="btn-primary btn-sm" type="submit">Record Payment</button>
                                         </form>
                                     <?php elseif ((string)$request['status'] === 'Paid'): ?>
                                         <span class="status-badge status-success">Payment Cleared</span>

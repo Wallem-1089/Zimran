@@ -117,6 +117,12 @@ require __DIR__ . '/../../layouts/sidebar.php';
                         <label><?= e($field['label']) ?><?php if ($field['unit'] !== ''): ?> <small>(<?= e($field['unit']) ?>)</small><?php endif; ?>
                             <?php if ($field['type'] === 'textarea'): ?>
                                 <textarea name="result_fields[<?= e($field['key']) ?>]" rows="3"><?= e((string)($structuredValues[$field['key']] ?? '')) ?></textarea>
+                            <?php elseif ($field['type'] === 'select'): ?>
+                                <select name="result_fields[<?= e($field['key']) ?>]">
+                                    <?php foreach ((array)($field['options'] ?? []) as $optionValue => $optionLabel): ?>
+                                        <option value="<?= e((string)$optionValue) ?>" <?= (string)($structuredValues[$field['key']] ?? '') === (string)$optionValue ? 'selected' : '' ?>><?= e((string)$optionLabel) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
                             <?php else: ?>
                                 <input name="result_fields[<?= e($field['key']) ?>]" type="<?= e($field['type']) ?>" step="any" value="<?= e((string)($structuredValues[$field['key']] ?? '')) ?>">
                             <?php endif; ?>

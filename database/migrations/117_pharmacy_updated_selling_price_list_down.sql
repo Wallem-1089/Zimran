@@ -1,0 +1,3 @@
+-- The catalogue is intentionally not destructively rolled back because this
+-- migration updates existing prices and adds items that may already be in use.
+-- Restore from the application's catalogue audit history if a rollback is required.

@@ -18,6 +18,7 @@ require_once __DIR__ . '/../../services/StoreService.php';
 require_once __DIR__ . '/../../services/PatientService.php';
 require_once __DIR__ . '/../../services/PermissionService.php';
 require_once __DIR__ . '/../../services/VitalSignsService.php';
+require_once __DIR__ . '/../../services/DressingRequestService.php';
 require_once __DIR__ . '/../../services/VisitService.php';
 
 function consultationTableExists(PDO $pdo, string $table): bool
@@ -57,6 +58,8 @@ $theatreTablesReady = consultationTableExists($pdo, 'theatre_records');
 $theatreService = $theatreTablesReady ? new TheatreService($pdo, null, null, $permissionService) : null;
 $vitalSignsTablesReady = consultationTableExists($pdo, 'vital_signs');
 $vitalSignsService = $vitalSignsTablesReady ? new VitalSignsService($pdo, null, $permissionService) : null;
+$dressingRequestService = consultationTableExists($pdo, 'dressing_requests')
+    ? new DressingRequestService($pdo, $permissionService) : null;
 $pharmacyTablesReady = consultationTableExists($pdo, 'prescriptions')
     && consultationTableExists($pdo, 'pharmacy_dispensing');
 $pharmacyService = $pharmacyTablesReady

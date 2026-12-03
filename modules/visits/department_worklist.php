@@ -425,8 +425,14 @@ require_once __DIR__ . '/../../layouts/sidebar.php';
                                             <form method="post" action="../billing/registration_request_pay.php" class="inline-form">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="request_id" value="<?= (int)$request['id'] ?>">
-                                                <input type="text" name="notes" placeholder="Payment ref / notes">
-                                                <button class="btn-primary btn-sm" type="submit">Mark Paid</button>
+                                                <input type="number" name="amount" min="0.01" step="0.01" value="<?= e((string)$request['amount']) ?>" required aria-label="Payment amount">
+                                                <select name="payment_method" required aria-label="Payment method">
+                                                    <option value="Card">Card</option>
+                                                    <option value="Transfer">Transfer</option>
+                                                </select>
+                                                <input type="text" name="reference" inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="5-digit reference" title="Enter exactly 5 digits" required aria-label="Payment reference">
+                                                <input type="text" name="notes" placeholder="Optional notes" aria-label="Payment notes">
+                                                <button class="btn-primary btn-sm" type="submit">Record Payment</button>
                                             </form>
                                         <?php endif; ?>
                                         <a class="btn-secondary btn-sm" href="../billing/registration_requests.php">Open Requests</a>

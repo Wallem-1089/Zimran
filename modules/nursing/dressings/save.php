@@ -45,5 +45,5 @@ if (($result['success'] ?? false) === true) {
 $_SESSION['old_dressing_record'] = $_POST;
 $_SESSION['old_configured_fields'] = $_POST['configured_fields'] ?? [];
 dressingFlash($result, 'Dressing record saved.');
-header('Location: create.php?visit=' . $visitId);
+header('Location: create.php?visit=' . $visitId . (!empty($_POST['dressing_request_id']) ? '&request=' . (int)$_POST['dressing_request_id'] : ''));
 exit;

@@ -206,7 +206,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                 <th>Status</th>
                                 <th>Requested</th>
                                 <th>Cleared</th>
-                                <th>Reference / Notes</th>
+                                <th>Payment Details</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -220,7 +220,9 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                     <td><?= e((string)$request['status']) ?></td>
                                     <td><?= e((string)$request['requested_at']) ?><br><small><?= e((string)($request['requested_by_name'] ?? '-')) ?></small></td>
                                     <td><?= e((string)($request['cleared_at'] ?? '-')) ?><br><small><?= e((string)($request['cleared_by_name'] ?? '')) ?></small></td>
-                                    <td><?= e((string)($request['notes'] ?? '-')) ?></td>
+                                    <td><?= e((string)($request['payment_method'] ?? '-')) ?> /
+                                        <?= e((string)($request['payment_reference'] ?? '-')) ?><br>
+                                        <?= e((string)($request['notes'] ?? '-')) ?></td>
                                     <td>
                                         <a class="btn-secondary btn-sm" href="../patients/view.php?id=<?= (int)$request['patient_id'] ?>">Patient</a>
                                         <a class="btn-secondary btn-sm" href="registration_requests.php?<?= e(http_build_query([
@@ -312,6 +314,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                             <th>Reference</th>
                             <th>Amount</th>
                             <th>Method</th>
+                            <th>Bank</th>
                             <th>Date</th>
                             <th>Actions</th>
                         </tr>
@@ -327,6 +330,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                 <td><?= e((string)($payment['reference'] ?? '-')) ?></td>
                                 <td>₦<?= e((string)$payment['display_amount']) ?></td>
                                 <td><?= e((string)$payment['payment_method']) ?></td>
+                                <td><?= e((string)($payment['receiving_bank'] ?? '-')) ?></td>
                                 <td><?= e((string)$payment['created_at']) ?></td>
                                 <td>
                                     <?php if ($permissionService->canViewReceipts($currentUser)): ?>
@@ -350,7 +354,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                 <th>Patient</th>
                                 <th>Hospital Number</th>
                                 <th>Type</th>
-                                <th>Reference / Notes</th>
+                                <th>Payment Details</th>
                                 <th>Amount</th>
                                 <th>Cleared By</th>
                                 <th>Date</th>
@@ -364,7 +368,9 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                     <td><?= e((string)($payment['patient_name'] ?? '-')) ?></td>
                                     <td><?= e((string)($payment['hospital_number'] ?? '-')) ?></td>
                                     <td><?= e((string)$payment['billing_type']) ?><?= !empty($payment['registration_type']) ? ' / ' . e((string)$payment['registration_type']) : '' ?></td>
-                                    <td><?= e((string)($payment['notes'] ?? '-')) ?></td>
+                                    <td><?= e((string)($payment['payment_method'] ?? '-')) ?> /
+                                        <?= e((string)($payment['payment_reference'] ?? '-')) ?><br>
+                                        <?= e((string)($payment['notes'] ?? '-')) ?></td>
                                     <td>&#8358;<?= e((string)$payment['display_amount']) ?></td>
                                     <td><?= e((string)($payment['cleared_by_name'] ?? '-')) ?></td>
                                     <td><?= e((string)($payment['cleared_at'] ?? '-')) ?></td>

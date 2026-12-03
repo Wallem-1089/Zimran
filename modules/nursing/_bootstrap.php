@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../services/ClinicalSafetyService.php';
 require_once __DIR__ . '/../../services/ConfigurableFormService.php';
 require_once __DIR__ . '/../../services/DiabetesMonitoringService.php';
 require_once __DIR__ . '/../../services/DressingRecordService.php';
+require_once __DIR__ . '/../../services/DressingRequestService.php';
 require_once __DIR__ . '/../../services/MedicalRecordService.php';
 require_once __DIR__ . '/../../services/MedicationAdministrationService.php';
 require_once __DIR__ . '/../../services/NursingService.php';
@@ -93,6 +94,8 @@ $dressingTablesReady = nursingTableExists($pdo, 'dressing_records');
 $dressingRecordService = $dressingTablesReady
     ? new DressingRecordService($pdo, null, $permissionService)
     : null;
+$dressingRequestService = nursingTableExists($pdo, 'dressing_requests')
+    ? new DressingRequestService($pdo, $permissionService) : null;
 $patientStockUsageTablesReady = nursingTableExists($pdo, 'patient_stock_usage')
     && nursingTableExists($pdo, 'department_stock_balances');
 $patientStockUsageService = $patientStockUsageTablesReady

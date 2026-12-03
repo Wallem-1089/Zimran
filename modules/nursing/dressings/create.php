@@ -12,6 +12,14 @@ if (!$permissionService->canCreateNursing($visit, $currentUser)) {
     http_response_code(403);
     exit('Dressing record creation is denied.');
 }
+$dressingRequestId = filter_input(INPUT_GET, 'request', FILTER_VALIDATE_INT) ?: 0;
+$dressingRequest = null;
+if ($dressingRequestId > 0) {
+    $dressingRequest = $dressingRequestService?->get($dressingRequestId);
+    if (!$dressingRequest || (int)$dressingRequest['visit_id'] !== $visitId || !$permissionService->hasPermission('process_dressing_request', $currentUser)) {
+        http_response_code(403); exit('Dressing request access denied.');
+    }
+}
 
 $pageTitle = 'New Dressing Record';
 $moduleStylesheet = '/modules/visits/assets/visits.css';
@@ -19,6 +27,8 @@ $dressingRecord = $_SESSION['old_dressing_record'] ?? [
     'visit_id' => $visitId,
     'patient_id' => (int)$visit['patient_id'],
 ];
+$dressingRecord['dressing_request_id'] = $dressingRequestId;
+$dressingRecord['wound_site'] = $dressingRecord['wound_site'] ?? ($dressingRequest['wound_site'] ?? '');
 unset($_SESSION['old_dressing_record']);
 $dressingConfiguredFields = $configurableFormService->listFields('dressing_record', true);
 $dressingConfiguredValues = $_SESSION['old_configured_fields'] ?? [];
@@ -45,7 +55,7 @@ require __DIR__ . '/../../../layouts/sidebar.php';
 <main class="content">
     <div class="page-header">
         <div>
-            <h1>New Dressing Record</h1>
+            <h1><?= $dressingRequestId > 0 ? 'Process Dressing Request' : 'New Dressing Record' ?></h1>
             <p><?= e((string)($visit['visit_number'] ?? ('Encounter #' . $visitId))) ?></p>
         </div>
         <div class="form-actions">
@@ -53,6 +63,7 @@ require __DIR__ . '/../../../layouts/sidebar.php';
             <a class="btn-secondary" href="<?= e(dressingBackToChart((int)$visit['patient_id'])) ?>">Patient Chart</a>
         </div>
     </div>
+    <?php if ($dressingRequest !== null): ?><div class="alert-warning">BIO DRESS billing is cleared. Complete this record to close Dressing Request #<?= (int)$dressingRequestId ?>.</div><?php endif; ?>
 
     <?php if (isset($_SESSION['validation_errors'])): ?>
         <div class="alert-danger">
