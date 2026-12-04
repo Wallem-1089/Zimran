@@ -110,6 +110,33 @@ if (
 }
 
 $rows = $visitService->listDepartmentWorklist($departmentId);
+$isNursingDepartment = strcasecmp($departmentName, 'Nursing') === 0;
+$nursingMedicalAidCount = 0;
+$nursingPaidMedicalAidCount = 0;
+if ($isNursingDepartment && $permissionService->hasPermission('view_nursing', $currentUser)) {
+    try {
+        $medicalAidCountStmt = $pdo->query(
+            "SELECT COUNT(*)
+             FROM billing_requests
+             WHERE source_module = 'Medical Aid'
+               AND status <> 'Cancelled'"
+        );
+        $nursingMedicalAidCount = (int)$medicalAidCountStmt->fetchColumn();
+
+        $paidMedicalAidCountStmt = $pdo->query(
+            "SELECT COUNT(*)
+             FROM billing_requests br
+             INNER JOIN invoices i ON i.visit_id = br.visit_id
+             WHERE br.source_module = 'Medical Aid'
+               AND br.status <> 'Cancelled'
+               AND i.status = 'Paid'"
+        );
+        $nursingPaidMedicalAidCount = (int)$paidMedicalAidCountStmt->fetchColumn();
+    } catch (Throwable) {
+        $nursingMedicalAidCount = 0;
+        $nursingPaidMedicalAidCount = 0;
+    }
+}
 $isAccountsDepartment = strcasecmp($departmentName, 'Accounts') === 0;
 $billingRequestsReady = false;
 $registrationRequestsReady = false;
@@ -492,6 +519,22 @@ require_once __DIR__ . '/../../layouts/sidebar.php';
             <?php elseif (($billingRequestsReady || $registrationRequestsReady) && $pendingRegistrationRequests === []): ?>
                 <div class="empty-state">No pending billing or registration requests.</div>
             <?php endif; ?>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($isNursingDepartment && $permissionService->hasPermission('view_nursing', $currentUser)): ?>
+        <section class="card department-worklist-card">
+            <div class="card-header">
+                <div>
+                    <h2>Medical Aid Workflow</h2>
+                    <p>Review Medical Aid requests and issue paid items from Nursing stock. This workflow is separate from Patient Stock Usage.</p>
+                </div>
+                <div class="form-actions">
+                    <a class="btn-primary" href="../nursing/medical_aid_requests.php">Medical Aid Requests (<?= $nursingMedicalAidCount ?>)</a>
+                    <a class="btn-secondary" href="../nursing/medical_aid_paid.php">Paid Medical Aid (<?= $nursingPaidMedicalAidCount ?>)</a>
+                    <a class="btn-secondary" href="../nursing/medical_aid_history.php">Full History</a>
+                </div>
+            </div>
         </section>
     <?php endif; ?>
 

@@ -12,6 +12,7 @@ if (!$storeTablesReady) {
 storeRequireAccess($permissionService, $currentUser);
 
 $filters = [
+    'search' => trim((string)($_GET['search'] ?? '')),
     'item_code' => trim((string)($_GET['item_code'] ?? '')),
     'barcode' => trim((string)($_GET['barcode'] ?? '')),
     'item_name' => trim((string)($_GET['item_name'] ?? '')),
@@ -76,6 +77,10 @@ require __DIR__ . '/../../layouts/sidebar.php';
 
     <form method="get" class="card">
         <div class="form-grid">
+            <div class="form-group" style="grid-column: 1 / -1;">
+                <label for="search">Search inventory</label>
+                <input id="search" name="search" type="search" value="<?= e($filters['search']) ?>" placeholder="Search by item name, item code, barcode, category, or linked billable item">
+            </div>
             <div class="form-group">
                 <label for="item_code">Code</label>
                 <input id="item_code" name="item_code" value="<?= e($filters['item_code']) ?>">

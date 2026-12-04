@@ -22,17 +22,26 @@ if ($sourceSql === false) {
     throw new RuntimeException('Unable to read source SQL dump.');
 }
 
+// Audit history is operational data, not required to bootstrap a clean
+// production database. Some older exports also contain legacy audit rows with
+// duplicate/zero primary keys, which fail when the dump later adds indexes.
+// Remove audit data while preserving the audit_logs table definition.
+$sourceSql = preg_replace(
+    '~^\s*INSERT\s+INTO\s+(?:`audit_logs`|audit_logs)\s+.*?;\s*~ims',
+    "\n-- Audit log data omitted from clean import.\n",
+    $sourceSql
+);
+if ($sourceSql === null) {
+    throw new RuntimeException('Unable to sanitize audit log data from source dump.');
+}
+
 $migrationDirectory = dirname(__DIR__) . '/migrations';
-$migrationNames = [
-    '101_user_account_edit_and_password_permissions_up.sql',
-    '102_hr_manager_departments_and_accounts_up.sql',
-    '103_manager_full_report_permissions_up.sql',
-    '104_hr_operations_modules_up.sql',
-    '105_hr_staff_action_modules_up.sql',
-    '106_laboratory_result_templates_up.sql',
-    '107_hr_leave_recorded_by_up.sql',
-    '108_staff_salary_manager_payroll_up.sql',
-];
+$migrationNames = array_values(array_filter(
+    array_map('basename', glob($migrationDirectory . '/*_up.sql') ?: []),
+    static fn (string $name): bool => (int)$name < 1000
+        && (int)$name >= 101
+));
+sort($migrationNames, SORT_NATURAL);
 
 $outputDirectory = dirname($output);
 if (!is_dir($outputDirectory) && !mkdir($outputDirectory, 0775, true) && !is_dir($outputDirectory)) {
@@ -44,8 +53,9 @@ $header = <<<'SQL'
  * Generated merged import for Zimran E-HMIS.
  *
  * Source: hospital SQL dump supplied by the user.
- * Project additions: migrations 101 through 108 only. The source dump already
- * contains the project schema ledger through migration 100.
+ * Project additions: all project migrations numbered 101 and later. The source
+ * dump is expected to contain the project schema ledger through migration 100.
+ * Audit-log data is intentionally omitted from this clean import.
  *
  * This file was generated without connecting to, modifying, or importing into
  * any database. Review it and import it into a separate target database.

@@ -133,7 +133,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
             <select id="inventory_item_id" name="inventory_item_id" required>
                 <option value="">Select the available Pharmacy stock item</option>
                 <?php foreach ($inventoryItems as $item): ?>
-                    <option value="<?= (int)$item['id'] ?>" <?= (int)($prescription['inventory_item_id'] ?? 0) === (int)$item['id'] ? 'selected' : '' ?>>
+                    <option value="<?= (int)$item['id'] ?>">
                         <?= e((string)$item['item_code'] . ' - ' . (string)$item['item_name']) ?> — Stock: <?= e(number_format((float)$item['pharmacy_stock_available'], 0)) ?>
                     </option>
                 <?php endforeach; ?>
@@ -150,7 +150,10 @@ require __DIR__ . '/../../layouts/sidebar.php';
                 min="1"
                 step="1"
                 value="<?= e((string)$quantityToDispense) ?>"
+                readonly
+                aria-readonly="true"
                 required>
+            <small class="form-help">Locked to the quantity cleared on the prescription and Accounts billing request.</small>
         </div>
 
         <div class="form-group">

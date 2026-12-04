@@ -66,6 +66,39 @@ class PatientStockUsageService
             $sourceRecordId = isset($data['source_record_id']) && $data['source_record_id'] !== ''
                 ? (int)$data['source_record_id']
                 : null;
+            $item = $this->inventoryItem($itemId);
+            $resolvedBillableItemId = (int)($item['resolved_billable_item_id'] ?? 0);
+            if ($resolvedBillableItemId <= 0) {
+                $this->rollbackIfOwned($ownsTransaction);
+                return $this->failure([
+                    'This inventory item has no active billable item. Link it in the inventory catalogue before recording patient stock usage.',
+                ]);
+            }
+
+            $existingBillingRequestId = (int)($data['billing_request_id'] ?? 0);
+            if ($existingBillingRequestId > 0) {
+                $medicalAid = $this->paidMedicalAidRequest($existingBillingRequestId, (int)$visit['id'], (int)$visit['patient_id']);
+                if (!$medicalAid) {
+                    $this->rollbackIfOwned($ownsTransaction);
+                    return $this->failure(['Only a paid Medical Aid request for this patient encounter can be issued by Nursing.']);
+                }
+                if ((int)($medicalAid['suggested_billable_item_id'] ?? 0) !== $resolvedBillableItemId) {
+                    $this->rollbackIfOwned($ownsTransaction);
+                    return $this->failure(['The selected Nursing stock item does not match the Medical Aid billable item.']);
+                }
+                $clearedQuantity = (float)($medicalAid['quantity'] ?? 0);
+                $submittedQuantity = (float)($data['quantity'] ?? 0);
+                if ($clearedQuantity <= 0 || abs($submittedQuantity - $clearedQuantity) > 0.00001) {
+                    $this->rollbackIfOwned($ownsTransaction);
+                    return $this->failure(['The quantity must match the quantity cleared by Accounts.']);
+                }
+                $alreadyIssued = $this->pdo->prepare("SELECT COUNT(*) FROM patient_stock_usage WHERE source_module = 'Medical Aid' AND source_record_id = :source_record_id");
+                $alreadyIssued->execute([':source_record_id' => $existingBillingRequestId]);
+                if ((int)$alreadyIssued->fetchColumn() > 0) {
+                    $this->rollbackIfOwned($ownsTransaction);
+                    return $this->failure(['This Medical Aid request has already been issued.']);
+                }
+            }
 
             $stmt = $this->pdo->prepare('
                 INSERT INTO patient_stock_usage (
@@ -107,35 +140,31 @@ class PatientStockUsageService
             // Patient stock used is billable by definition. Resolve the linked
             // catalogue item (including legacy inventory rows that were never
             // linked) and always send the request to Accounts.
-            $item = $this->inventoryItem($itemId);
-            $resolvedBillableItemId = (int)($item['resolved_billable_item_id'] ?? 0);
-            if ($resolvedBillableItemId <= 0) {
-                $this->rollbackIfOwned($ownsTransaction);
-                return $this->failure([
-                    'This inventory item has no active billable item. Link it in the inventory catalogue before recording patient stock usage.',
-                ]);
-            }
-            if (empty($item['billable_item_id'])) {
+            if ($existingBillingRequestId > 0) {
+                $billingRequestId = $existingBillingRequestId;
+            } else {
+                if (empty($item['billable_item_id'])) {
                 $link = $this->pdo->prepare('UPDATE inventory_items SET billable_item_id = :billable_item_id, updated_at = NOW() WHERE id = :id');
                 $link->execute([
                     ':billable_item_id' => $resolvedBillableItemId,
                     ':id' => $itemId,
                 ]);
+                }
+                $billing = $this->billingService->createBillingRequest([
+                    'visit_id' => (int)$visit['id'],
+                    'department_id' => $departmentId,
+                    'source_module' => 'Patient Stock Usage',
+                    'source_record_id' => $usageId,
+                    'description' => $this->billingDescription($item, $quantity, $visit),
+                    'suggested_billable_item_id' => $resolvedBillableItemId,
+                    'quantity' => $quantity,
+                ], $user);
+                if (!($billing['success'] ?? false)) {
+                    $this->rollbackIfOwned($ownsTransaction);
+                    return $this->failure($billing['errors'] ?? ['Unable to create billing request.']);
+                }
+                $billingRequestId = (int)$billing['billing_request_id'];
             }
-            $billing = $this->billingService->createBillingRequest([
-                'visit_id' => (int)$visit['id'],
-                'department_id' => $departmentId,
-                'source_module' => 'Patient Stock Usage',
-                'source_record_id' => $usageId,
-                'description' => $this->billingDescription($item, $quantity, $visit),
-                'suggested_billable_item_id' => $resolvedBillableItemId,
-                'quantity' => $quantity,
-            ], $user);
-            if (!($billing['success'] ?? false)) {
-                $this->rollbackIfOwned($ownsTransaction);
-                return $this->failure($billing['errors'] ?? ['Unable to create billing request.']);
-            }
-            $billingRequestId = (int)$billing['billing_request_id'];
 
             $update = $this->pdo->prepare('
                 UPDATE patient_stock_usage
@@ -358,6 +387,26 @@ class PatientStockUsageService
             LIMIT 1
         ');
         $stmt->execute([':id' => $itemId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    }
+
+    private function paidMedicalAidRequest(int $billingRequestId, int $visitId, int $patientId): ?array
+    {
+        $stmt = $this->pdo->prepare("SELECT br.*
+            FROM billing_requests br
+            INNER JOIN invoices i ON i.visit_id = br.visit_id AND i.status = 'Paid'
+            WHERE br.id = :id
+              AND br.visit_id = :visit_id
+              AND br.patient_id = :patient_id
+              AND br.source_module = 'Medical Aid'
+              AND br.status <> 'Cancelled'
+            LIMIT 1");
+        $stmt->execute([
+            ':id' => $billingRequestId,
+            ':visit_id' => $visitId,
+            ':patient_id' => $patientId,
+        ]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
     }

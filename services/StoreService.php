@@ -1436,6 +1436,44 @@ class StoreService
         $where = [];
         $params = [];
 
+        $search = trim((string)($filters['search'] ?? ''));
+        if ($search !== '') {
+            $searchLike = '%' . $search . '%';
+            $searchUpperLike = '%' . strtoupper($search) . '%';
+            $searchConditions = [
+                'ii.item_code LIKE :inventory_search_code',
+                'ii.item_name LIKE :inventory_search_name',
+                'ii.category LIKE :inventory_search_category',
+                'EXISTS (
+                    SELECT 1
+                    FROM billable_items inventory_search_billable
+                    WHERE inventory_search_billable.id = ii.billable_item_id
+                      AND (
+                          inventory_search_billable.item_code LIKE :inventory_search_billable_code
+                          OR inventory_search_billable.item_name LIKE :inventory_search_billable_name
+                      )
+                )',
+            ];
+            $params[':inventory_search_code'] = $searchUpperLike;
+            $params[':inventory_search_name'] = $searchLike;
+            $params[':inventory_search_category'] = $searchLike;
+            $params[':inventory_search_billable_code'] = $searchUpperLike;
+            $params[':inventory_search_billable_name'] = $searchLike;
+
+            if ($this->tableExists('inventory_item_barcodes')) {
+                $searchConditions[] = 'EXISTS (
+                    SELECT 1
+                    FROM inventory_item_barcodes inventory_search_barcode
+                    WHERE inventory_search_barcode.inventory_item_id = ii.id
+                      AND inventory_search_barcode.is_active = 1
+                      AND inventory_search_barcode.barcode_value LIKE :inventory_search_barcode
+                )';
+                $params[':inventory_search_barcode'] = $searchUpperLike;
+            }
+
+            $where[] = '(' . implode(' OR ', $searchConditions) . ')';
+        }
+
         if (!empty($filters['item_code'])) {
             if ($this->tableExists('inventory_item_barcodes')) {
                 $where[] = '(ii.item_code LIKE :item_code OR EXISTS (
