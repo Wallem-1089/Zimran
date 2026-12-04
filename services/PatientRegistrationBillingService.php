@@ -641,8 +641,11 @@ class PatientRegistrationBillingService
         }
         $paymentReference = trim((string)($filters['payment_reference'] ?? ''));
         if ($paymentReference !== '') {
-            $where[] = '(r.payment_reference LIKE :payment_reference OR r.notes LIKE :payment_reference)';
+            // Use distinct named parameters for the two occurrences. MySQL
+            // native prepares reject reusing a named placeholder.
+            $where[] = '(r.payment_reference LIKE :payment_reference OR r.notes LIKE :payment_reference_notes)';
             $params[':payment_reference'] = '%' . $paymentReference . '%';
+            $params[':payment_reference_notes'] = '%' . $paymentReference . '%';
         }
 
         $stmt = $this->pdo->prepare($this->baseSelect() . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY r.created_at DESC, r.id DESC LIMIT 200');
@@ -687,8 +690,9 @@ class PatientRegistrationBillingService
 
         $paymentReference = trim((string)($filters['payment_reference'] ?? ''));
         if ($paymentReference !== '') {
-            $where[] = '(r.payment_reference LIKE :payment_reference OR r.notes LIKE :payment_reference)';
+            $where[] = '(r.payment_reference LIKE :payment_reference OR r.notes LIKE :payment_reference_notes)';
             $params[':payment_reference'] = '%' . $paymentReference . '%';
+            $params[':payment_reference_notes'] = '%' . $paymentReference . '%';
         }
 
         $limitSql = '';
@@ -759,12 +763,14 @@ class PatientRegistrationBillingService
 
             $amount = (float)($data['amount'] ?? $request['amount']);
             $paymentMethod = trim((string)($data['payment_method'] ?? ''));
+            $receivingBank = trim((string)($data['receiving_bank'] ?? ''));
             $paymentReference = trim((string)($data['reference'] ?? ''));
             $notes = trim((string)($data['notes'] ?? ''));
 
             if (!$strict) {
                 $amount = (float)$request['amount'];
                 $paymentMethod = 'Transfer';
+                $receivingBank = $receivingBank !== '' ? $receivingBank : 'Moniepoint';
             }
             if ($amount <= 0 || abs($amount - (float)$request['amount']) > 0.01) {
                 $this->pdo->rollBack();
@@ -773,6 +779,10 @@ class PatientRegistrationBillingService
             if (!in_array($paymentMethod, ['Card', 'Transfer'], true)) {
                 $this->pdo->rollBack();
                 return ['success' => false, 'errors' => ['Select Card or Transfer as the payment method.']];
+            }
+            if (!in_array($receivingBank, ['Moniepoint', 'Zenith', 'FirstBank', 'Keystone', 'UBA'], true)) {
+                $this->pdo->rollBack();
+                return ['success' => false, 'errors' => ['Select the receiving bank for the Card or Transfer payment.']];
             }
             if (!preg_match('/^\d{5}$/', $paymentReference)) {
                 $this->pdo->rollBack();
@@ -783,6 +793,7 @@ class PatientRegistrationBillingService
                 UPDATE patient_registration_billing_requests
                 SET status = \'Paid\',
                     payment_method = :payment_method,
+                    receiving_bank = :receiving_bank,
                     payment_reference = :payment_reference,
                     paid_amount = :paid_amount,
                     cleared_by = :cleared_by,
@@ -794,6 +805,7 @@ class PatientRegistrationBillingService
             ');
             $update->execute([
                 ':payment_method' => $paymentMethod,
+                ':receiving_bank' => $receivingBank,
                 ':payment_reference' => $paymentReference,
                 ':paid_amount' => number_format($amount, 2, '.', ''),
                 ':cleared_by' => (int)$user['id'],

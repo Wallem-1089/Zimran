@@ -237,7 +237,7 @@ try {
         'invoice_id' => (int)$labInvoice['id'],
         'amount' => (float)$labInvoice['balance_due'],
         'payment_method' => 'Cash',
-        'reference' => 'P34-LAB-PAID',
+        'reference' => '10003',
     ], $admin), 'Pay laboratory invoice');
 
     $clinicalRequest = $laboratoryService->getRequestById($clinicalRequestId, $doctor);

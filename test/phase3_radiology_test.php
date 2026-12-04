@@ -181,7 +181,7 @@ try {
         'invoice_id' => (int)$radiologyInvoice['id'],
         'amount' => (float)$radiologyInvoice['balance_due'],
         'payment_method' => 'Cash',
-        'reference' => 'P35-RAD-PAID',
+        'reference' => '10005',
     ], $accounts), 'Pay radiology invoice');
 
     $clinicalRequest = $radiologyService->getRequestById($clinicalRequestId, $doctor);

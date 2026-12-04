@@ -1017,6 +1017,12 @@ function hmsBillableItemOptions(PDO $pdo, ?int $departmentId = null, ?array $ite
                 )
             )
         )";
+        // General services are requested through the General Services page,
+        // not from a clinical department's request form.
+        $where[] = "NOT (
+            department_id IS NULL
+            AND LOWER(COALESCE(item_code, '')) LIKE 'gen-srv-%'
+        )";
 
         $stmt = $pdo->prepare(
             'SELECT id, item_code, item_name, unit_price

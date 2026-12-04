@@ -135,6 +135,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                 <td>
                                     <?php if ((string)$request['status'] === 'Paid'): ?>
                                         <?= e((string)($request['payment_method'] ?? '-')) ?> /
+                                        <?= e((string)($request['receiving_bank'] ?? '-')) ?> /
                                         <?= e((string)($request['payment_reference'] ?? '-')) ?><br>
                                     <?php endif; ?>
                                     <?= e((string)($request['notes'] ?? '-')) ?>
@@ -151,12 +152,19 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                                 <option value="Card">Card</option>
                                                 <option value="Transfer">Transfer</option>
                                             </select>
+                                            <select name="receiving_bank" required aria-label="Receiving bank">
+                                                <option value="">Receiving bank</option>
+                                                <?php foreach (['Moniepoint', 'Zenith', 'FirstBank', 'Keystone', 'UBA'] as $bank): ?>
+                                                    <option value="<?= e($bank) ?>"><?= e($bank) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
                                             <input name="reference" inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="5-digit reference" title="Enter exactly 5 digits" required aria-label="Payment reference">
                                             <input name="notes" placeholder="Optional notes" aria-label="Payment notes">
                                             <button class="btn-primary btn-sm" type="submit">Record Payment</button>
                                         </form>
                                     <?php elseif ((string)$request['status'] === 'Paid'): ?>
                                         <span class="status-badge status-success">Payment Cleared</span>
+                                        <a class="btn-secondary btn-sm" target="_blank" rel="noopener" href="registration_payment_receipt.php?id=<?= (int)$request['id'] ?>">Print Receipt</a>
                                     <?php endif; ?>
                                 </td>
                             </tr>

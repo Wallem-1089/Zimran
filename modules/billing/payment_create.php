@@ -89,7 +89,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                             <option value="<?= e($bank) ?>"><?= e($bank) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <small class="text-muted">Required for Transfer payments.</small>
+                    <small class="text-muted">Required for Card and Transfer payments.</small>
                 </div>
                 <div class="form-group">
                     <label for="reference">Reference <span class="required">*</span></label>
@@ -109,10 +109,10 @@ require __DIR__ . '/../../layouts/sidebar.php';
                     const bank = document.getElementById('receiving_bank');
                     if (!method || !bank) return;
                     const syncBank = () => {
-                        const isTransfer = method.value === 'Transfer';
-                        bank.disabled = !isTransfer;
-                        bank.required = isTransfer;
-                        if (!isTransfer) bank.value = '';
+                        const requiresBank = method.value === 'Card' || method.value === 'Transfer';
+                        bank.disabled = !requiresBank;
+                        bank.required = requiresBank;
+                        if (!requiresBank) bank.value = '';
                     };
                     method.addEventListener('change', syncBank);
                     syncBank();

@@ -27,7 +27,7 @@ $selectedDepartmentId = (int)($movement['department_id'] ?? 0);
                 <?php if ($movementType === 'receive'): ?>
                     Adds this quantity to Central Store stock.
                 <?php elseif ($movementType === 'issue'): ?>
-                    Store can issue only to Pharmacy. Pharmacy can issue onward to other departments.
+                    Store can issue stock to any active destination department.
                 <?php elseif ($movementType === 'return'): ?>
                     Moves this quantity from the selected department back to Central Store.
                 <?php else: ?>

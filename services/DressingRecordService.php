@@ -39,6 +39,10 @@ class DressingRecordService
 
             $visit = $this->lockVisit((int)($data['visit_id'] ?? 0));
             $dressingRequestId = (int)($data['dressing_request_id'] ?? 0);
+            if ($dressingRequestId <= 0) {
+                $this->rollback();
+                return $this->failure(['A doctor dressing request is required before Nursing can create a dressing record.']);
+            }
             $dressingRequest = $dressingRequestId > 0 ? $this->getDressingRequest($dressingRequestId) : null;
             if ($dressingRequestId > 0 && (!$dressingRequest || (int)$dressingRequest['visit_id'] !== (int)$visit['id'])) {
                 $this->rollback();

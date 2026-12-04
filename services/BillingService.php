@@ -736,11 +736,12 @@ class BillingService
             $notes = trim((string)($data['notes'] ?? ''));
 
             $allowedReceivingBanks = ['Moniepoint', 'Zenith', 'FirstBank', 'Keystone', 'UBA'];
-            if ($paymentMethod === 'Transfer' && !in_array($receivingBank, $allowedReceivingBanks, true)) {
+            if (in_array($paymentMethod, ['Card', 'Transfer'], true)
+                && !in_array($receivingBank, $allowedReceivingBanks, true)) {
                 $this->rollback();
-                return $this->failure(['Select the bank that received the transfer.']);
+                return $this->failure(['Select the receiving bank for the Card or Transfer payment.']);
             }
-            if ($paymentMethod !== 'Transfer') {
+            if (!in_array($paymentMethod, ['Card', 'Transfer'], true)) {
                 $receivingBank = '';
             }
 
@@ -1868,8 +1869,11 @@ class BillingService
         }
 
         if (!empty($filters['patient_name'])) {
-            $where[] = '(CONCAT(p.first_name, " ", p.last_name) LIKE :patient_name OR p.first_name LIKE :patient_name OR p.last_name LIKE :patient_name)';
-            $params[':patient_name'] = '%' . trim((string)$filters['patient_name']) . '%';
+            $patientNameLike = '%' . trim((string)$filters['patient_name']) . '%';
+            $where[] = '(CONCAT(p.first_name, " ", p.last_name) LIKE :invoice_patient_name_full OR p.first_name LIKE :invoice_patient_name_first OR p.last_name LIKE :invoice_patient_name_last)';
+            $params[':invoice_patient_name_full'] = $patientNameLike;
+            $params[':invoice_patient_name_first'] = $patientNameLike;
+            $params[':invoice_patient_name_last'] = $patientNameLike;
         }
 
         $status = trim((string)($filters['status'] ?? ''));
@@ -1916,8 +1920,11 @@ class BillingService
         }
 
         if (!empty($filters['patient_name'])) {
-            $where[] = '(CONCAT(p.first_name, " ", p.last_name) LIKE :patient_name OR p.first_name LIKE :patient_name OR p.last_name LIKE :patient_name)';
-            $params[':patient_name'] = '%' . trim((string)$filters['patient_name']) . '%';
+            $patientNameLike = '%' . trim((string)$filters['patient_name']) . '%';
+            $where[] = '(CONCAT(p.first_name, " ", p.last_name) LIKE :encounter_patient_name_full OR p.first_name LIKE :encounter_patient_name_first OR p.last_name LIKE :encounter_patient_name_last)';
+            $params[':encounter_patient_name_full'] = $patientNameLike;
+            $params[':encounter_patient_name_first'] = $patientNameLike;
+            $params[':encounter_patient_name_last'] = $patientNameLike;
         }
 
         if (!empty($filters['payment_reference'])) {
@@ -2035,8 +2042,11 @@ class BillingService
         }
 
         if (!empty($filters['patient_name'])) {
-            $where[] = '(CONCAT(p.first_name, " ", p.last_name) LIKE :patient_name OR p.first_name LIKE :patient_name OR p.last_name LIKE :patient_name)';
-            $params[':patient_name'] = '%' . trim((string)$filters['patient_name']) . '%';
+            $patientNameLike = '%' . trim((string)$filters['patient_name']) . '%';
+            $where[] = '(CONCAT(p.first_name, " ", p.last_name) LIKE :billing_request_patient_name_full OR p.first_name LIKE :billing_request_patient_name_first OR p.last_name LIKE :billing_request_patient_name_last)';
+            $params[':billing_request_patient_name_full'] = $patientNameLike;
+            $params[':billing_request_patient_name_first'] = $patientNameLike;
+            $params[':billing_request_patient_name_last'] = $patientNameLike;
         }
 
         if (!empty($filters['hospital_number'])) {
@@ -2103,8 +2113,11 @@ class BillingService
         }
 
         if (!empty($filters['patient_name'])) {
-            $where[] = '(CONCAT(patient.first_name, " ", patient.last_name) LIKE :patient_name OR patient.first_name LIKE :patient_name OR patient.last_name LIKE :patient_name)';
-            $params[':patient_name'] = '%' . trim((string)$filters['patient_name']) . '%';
+            $patientNameLike = '%' . trim((string)$filters['patient_name']) . '%';
+            $where[] = '(CONCAT(patient.first_name, " ", patient.last_name) LIKE :payment_patient_name_full OR patient.first_name LIKE :payment_patient_name_first OR patient.last_name LIKE :payment_patient_name_last)';
+            $params[':payment_patient_name_full'] = $patientNameLike;
+            $params[':payment_patient_name_first'] = $patientNameLike;
+            $params[':payment_patient_name_last'] = $patientNameLike;
         }
 
         if (!empty($filters['payment_reference'])) {

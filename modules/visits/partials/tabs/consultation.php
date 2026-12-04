@@ -30,6 +30,13 @@ $canStartClinicalTheatreRecord = isset($permissionService)
 $canCreateClinicalPrescription = isset($permissionService)
     && ($pharmacyTablesReady ?? false)
     && $permissionService->canCreatePrescription($visit, $currentUser, 'Clinical');
+$canCreateClinicalDressingRequest = isset($permissionService)
+    && ($dressingRequestTablesReady ?? false)
+    && !empty($canCreateDressingRequest)
+    && !$isClosedEncounter;
+$canCreateGeneralServiceRequest = isset($permissionService)
+    && $permissionService->canCreateBillingRequest($currentUser)
+    && !$isClosedEncounter;
 ?>
 
 <section id="tab-consultation" class="workspace-tab">
@@ -64,6 +71,7 @@ $canCreateClinicalPrescription = isset($permissionService)
         || $canCreateClinicalPhysiotherapyRequest
         || $canStartClinicalTheatreRecord
         || $canCreateClinicalPrescription
+        || $canCreateClinicalDressingRequest
     )): ?>
         <div class="card">
             <div class="card-header">
@@ -94,6 +102,12 @@ $canCreateClinicalPrescription = isset($permissionService)
                     <?php endif; ?>
                     <?php if ($canCreateClinicalPrescription): ?>
                         <a class="btn-primary" href="../pharmacy/prescribe.php?visit=<?= (int)$visit['id'] ?>&source=Clinical">Create Prescription</a>
+                    <?php endif; ?>
+                    <?php if ($canCreateClinicalDressingRequest): ?>
+                        <a class="btn-secondary" href="../consultation/dressing_request.php?visit=<?= (int)$visit['id'] ?>">Request Dressing from Nursing</a>
+                    <?php endif; ?>
+                    <?php if ($canCreateGeneralServiceRequest): ?>
+                        <a class="btn-secondary" href="../billing/general_service_request.php?visit=<?= (int)$visit['id'] ?>">Request General Service</a>
                     <?php endif; ?>
                 </div>
             </div>

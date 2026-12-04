@@ -13,6 +13,11 @@ if (!$permissionService->canCreateNursing($visit, $currentUser)) {
     exit('Dressing record creation is denied.');
 }
 $dressingRequestId = filter_input(INPUT_GET, 'request', FILTER_VALIDATE_INT) ?: 0;
+$dressingRequestId = max(0, $dressingRequestId);
+if ($dressingRequestId <= 0) {
+    http_response_code(403);
+    exit('A doctor dressing request is required before Nursing can create a dressing record.');
+}
 $dressingRequest = null;
 if ($dressingRequestId > 0) {
     $dressingRequest = $dressingRequestService?->get($dressingRequestId);
@@ -21,7 +26,7 @@ if ($dressingRequestId > 0) {
     }
 }
 
-$pageTitle = 'New Dressing Record';
+$pageTitle = 'Process Dressing Request';
 $moduleStylesheet = '/modules/visits/assets/visits.css';
 $dressingRecord = $_SESSION['old_dressing_record'] ?? [
     'visit_id' => $visitId,
@@ -55,7 +60,7 @@ require __DIR__ . '/../../../layouts/sidebar.php';
 <main class="content">
     <div class="page-header">
         <div>
-            <h1><?= $dressingRequestId > 0 ? 'Process Dressing Request' : 'New Dressing Record' ?></h1>
+            <h1>Process Dressing Request</h1>
             <p><?= e((string)($visit['visit_number'] ?? ('Encounter #' . $visitId))) ?></p>
         </div>
         <div class="form-actions">

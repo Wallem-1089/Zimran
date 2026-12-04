@@ -112,8 +112,8 @@ assertCurrentScopePermission($permissionService->canCreateBillableItems($pharmac
 assertCurrentScopePermission(!$permissionService->canEditBillableItems($pharmacy), 'Pharmacy should not edit price catalogue item prices after creation.');
 assertCurrentScopePermission($permissionService->canManageBillableItemStatus($pharmacy), 'Pharmacy should manage price catalogue item status.');
 assertCurrentScopePermission($permissionService->canEditBillableItems($superAdmin), 'Super Administrator should edit price catalogue item prices.');
-assertCurrentScopePermission(!$permissionService->canCreateBillableItems($accounts), 'Accounts should not create price catalogue items after Pharmacy ownership change.');
-assertCurrentScopePermission(!$permissionService->canEditBillableItems($accounts), 'Accounts should not edit price catalogue items after Pharmacy ownership change.');
+assertCurrentScopePermission($permissionService->canCreateBillableItems($accounts), 'Accounts should create drug and consumable price catalogue items.');
+assertCurrentScopePermission($permissionService->canEditBillableItems($accounts), 'Accounts should edit drug and consumable price catalogue items.');
 
 assertCurrentScopePermission($permissionService->canReceiveStock($store), 'Store should receive stock brought into the hospital.');
 assertCurrentScopePermission($permissionService->canIssueStock($store), 'Store should move stock to Pharmacy.');
@@ -213,7 +213,7 @@ assertCurrentScopePermission($permissionService->canCreateBillableItems($matrixP
 assertCurrentScopePermission($permissionService->canManageBillableItemStatus($matrixPharmacist), 'Pharmacy catalogue status management should be granted through the matrix.');
 assertCurrentScopePermission($permissionService->canIssueStock($matrixPharmacist), 'Pharmacy drug stock issuing should be granted through the matrix.');
 assertCurrentScopePermission($permissionService->canIssueStock($matrixStore), 'Store stock issuing should be granted through the matrix.');
-assertCurrentScopePermission(!$permissionService->canCreateBillableItems($matrixAccounts), 'Accounts should not create catalogue items unless granted in the matrix.');
+assertCurrentScopePermission($permissionService->canCreateBillableItems($matrixAccounts), 'Accounts should create catalogue items when the matrix grants the permission.');
 assertCurrentScopePermission(!$permissionService->canIssueStock($matrixAccounts), 'Accounts should not issue stock unless granted in the matrix.');
 
 $pdo->beginTransaction();

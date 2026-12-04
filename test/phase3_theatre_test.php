@@ -202,7 +202,7 @@ try {
         'invoice_id' => (int)$theatreInvoice['id'],
         'amount' => (float)$theatreInvoice['balance_due'],
         'payment_method' => 'Cash',
-        'reference' => 'P37-THE-PAID',
+        'reference' => '10006',
     ], $accounts), 'Pay theatre invoice');
 
     $duplicate = $service->create([

@@ -212,7 +212,8 @@ class ECGService
             $visit = $this->lockVisit((int)$request['visit_id']);
             $errors = $this->validateProcessing($request, $visit, $user, 'complete_ecg_request');
             $report = $this->lockReportByRequest($requestId);
-            if (!$report || trim((string)($report['chart_stored_path'] ?? '')) === '') {
+            $hasLegacyChart = $report && trim((string)($report['chart_stored_path'] ?? '')) !== '';
+            if (!$hasLegacyChart && !$this->hasDiagnosticChartAttachment($requestId)) {
                 $errors[] = 'Upload the scanned ECG chart before completing the request.';
             }
             if ($errors !== []) {
@@ -367,6 +368,24 @@ class ECGService
             'mime_type' => $mime,
             'file_size' => $size,
         ];
+    }
+
+    private function hasDiagnosticChartAttachment(int $requestId): bool
+    {
+        try {
+            $stmt = $this->pdo->prepare('
+                SELECT COUNT(*)
+                FROM diagnostic_attachments
+                WHERE source_module = \'ECG\'
+                  AND source_record_id = :request_id
+                  AND is_active = 1
+                  AND stored_path <> \'\'
+            ');
+            $stmt->execute([':request_id' => $requestId]);
+            return (int)$stmt->fetchColumn() > 0;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function validateRequest(array $visit, array $user, string $source, string $priority, string $study, ?string $indication): array

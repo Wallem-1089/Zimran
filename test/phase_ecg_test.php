@@ -183,7 +183,7 @@ requireEcgSuccess($billingService->recordPayment([
     'invoice_id' => (int)$ecgInvoice['id'],
     'amount' => (float)$ecgInvoice['balance_due'],
     'payment_method' => 'Cash',
-    'reference' => 'ECG-PAID',
+    'reference' => '10001',
 ], $accounts), 'Pay ECG invoice');
 
 $worklist = $ecgService->listWorklist($ecgTech, ['status' => 'Requested']);

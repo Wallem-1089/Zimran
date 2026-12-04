@@ -272,7 +272,7 @@ try {
         'invoice_id' => (int)$clinicalInvoice['id'],
         'amount' => (float)$clinicalInvoice['balance_due'],
         'payment_method' => 'Cash',
-        'reference' => 'P43-RX-AUTO-PAID',
+            'reference' => '10014',
     ], $accounts), 'Pay clinical prescription invoice');
 
     $clinicalPrescription = $service->getPrescriptionById($clinicalPrescriptionId, $doctor);
@@ -335,7 +335,7 @@ try {
             'invoice_id' => (int)$invoiceAfterCancellable['id'],
             'amount' => (float)$invoiceAfterCancellable['balance_due'],
             'payment_method' => 'Cash',
-            'reference' => 'P43-RX-AUTO-PAID-2',
+            'reference' => '10015',
         ], $accounts), 'Pay updated prescription invoice balance');
     }
 

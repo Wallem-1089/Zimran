@@ -15,6 +15,7 @@ $requestId = (int)($_POST['request_id'] ?? 0);
 $paymentData = [
     'amount' => (string)($_POST['amount'] ?? ''),
     'payment_method' => (string)($_POST['payment_method'] ?? ''),
+    'receiving_bank' => (string)($_POST['receiving_bank'] ?? ''),
     'reference' => (string)($_POST['reference'] ?? ''),
     'notes' => (string)($_POST['notes'] ?? ''),
 ];

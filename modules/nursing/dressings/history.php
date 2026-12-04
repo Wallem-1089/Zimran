@@ -52,9 +52,6 @@ require __DIR__ . '/../../../layouts/sidebar.php';
             <button class="btn-secondary" type="button" onclick="window.print()">Print Dressing Book</button>
             <?php if ($visit !== null): ?>
                 <a class="btn-secondary" href="<?= e(dressingBackToWorkspace((int)$visit['id'])) ?>">Workspace</a>
-                <?php if ($permissionService->canCreateNursing($visit, $currentUser)): ?>
-                    <a class="btn-primary" href="create.php?visit=<?= (int)$visit['id'] ?>">New Dressing Record</a>
-                <?php endif; ?>
             <?php else: ?>
                 <a class="btn-secondary" href="<?= e(dressingBackToChart((int)$patientId)) ?>">Patient Chart</a>
             <?php endif; ?>
@@ -89,9 +86,6 @@ require __DIR__ . '/../../../layouts/sidebar.php';
                                 <td><?= e((string)($record['recorded_by_name'] ?? '-')) ?></td>
                                 <td class="no-print">
                                     <a class="btn-secondary btn-sm" href="view.php?id=<?= (int)$record['id'] ?>">View</a>
-                                    <?php if ($canRequestBilling): ?>
-                                        <a class="btn-secondary btn-sm" href="../../billing/request_create.php?visit=<?= (int)$record['visit_id'] ?>&source_module=Dressing&source_record_id=<?= (int)$record['id'] ?>&description=<?= urlencode('Dressing: ' . (string)($record['wound_site'] ?? 'Dressing care')) ?>">Request Billing</a>
-                                    <?php endif; ?>
                                     <?php if ($visit !== null): ?>
                                         <a class="btn-secondary btn-sm" href="../../visits/workspace.php?id=<?= (int)$record['visit_id'] ?>&tab=nursing">Open Encounter</a>
                                     <?php endif; ?>

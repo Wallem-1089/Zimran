@@ -10,6 +10,10 @@ $consultation = $consultationId > 0
     ? $consultationService->getById($consultationId)
     : ($visitId > 0 ? $consultationService->getByVisit($visitId) : null);
 if (!$consultation) {
+    if ($visitId > 0) {
+        header('Location: ../visits/workspace.php?id=' . $visitId . '&tab=consultation');
+        exit;
+    }
     http_response_code(404);
     exit('Consultation not found.');
 }

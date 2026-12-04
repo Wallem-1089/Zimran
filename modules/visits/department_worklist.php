@@ -430,6 +430,12 @@ require_once __DIR__ . '/../../layouts/sidebar.php';
                                                     <option value="Card">Card</option>
                                                     <option value="Transfer">Transfer</option>
                                                 </select>
+                                                <select name="receiving_bank" required aria-label="Receiving bank">
+                                                    <option value="">Receiving bank</option>
+                                                    <?php foreach (['Moniepoint', 'Zenith', 'FirstBank', 'Keystone', 'UBA'] as $bank): ?>
+                                                        <option value="<?= e($bank) ?>"><?= e($bank) ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
                                                 <input type="text" name="reference" inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" placeholder="5-digit reference" title="Enter exactly 5 digits" required aria-label="Payment reference">
                                                 <input type="text" name="notes" placeholder="Optional notes" aria-label="Payment notes">
                                                 <button class="btn-primary btn-sm" type="submit">Record Payment</button>

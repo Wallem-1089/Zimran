@@ -1143,15 +1143,8 @@ class StoreService
                     }
                     $fromDepartmentId = $pharmacyDepartmentId;
                 } else {
-                    if ($pharmacyDepartmentId === null) {
-                        return $this->failure(['Pharmacy department is not available.']);
-                    }
-                    if ($isDrugStock) {
-                        if ((int)$toDepartmentId !== $pharmacyDepartmentId) {
-                            return $this->failure(['Store can only issue drug stock to Pharmacy. Pharmacy handles drug stock movement to requesting departments.']);
-                        }
-                    } elseif ((int)$toDepartmentId === $pharmacyDepartmentId) {
-                        return $this->failure(['Consumable stock should be issued directly by Store to the requesting department.']);
+                    if ((int)$toDepartmentId === $storeDepartmentId) {
+                        return $this->failure(['Store cannot issue stock to itself.']);
                     }
                     $fromDepartmentId = $storeDepartmentId;
                 }

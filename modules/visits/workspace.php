@@ -50,6 +50,7 @@ require_once __DIR__ . '/../../services/PatientStockUsageService.php';
 require_once __DIR__ . '/../../services/VitalSignsService.php';
 require_once __DIR__ . '/../../services/NursingService.php';
 require_once __DIR__ . '/../../services/DressingRecordService.php';
+require_once __DIR__ . '/../../services/DressingRequestService.php';
 require_once __DIR__ . '/../../services/MedicationAdministrationService.php';
 require_once __DIR__ . '/../../services/AdmissionService.php';
 
@@ -311,6 +312,7 @@ $userNotificationTablesReady = workspaceTableExists($pdo, 'user_notifications');
 $vitalSignsTablesReady = workspaceTableExists($pdo, 'vital_signs');
 $nursingTablesReady = workspaceTableExists($pdo, 'nursing_assessments');
 $dressingTablesReady = workspaceTableExists($pdo, 'dressing_records');
+$dressingRequestTablesReady = workspaceTableExists($pdo, 'dressing_requests');
 $medicationAdministrationTablesReady = workspaceTableExists($pdo, 'medication_administration_records')
     && workspaceTableExists($pdo, 'prescriptions');
 $diabetesMonitoringTablesReady = workspaceTableExists($pdo, 'diabetes_monitoring');
@@ -332,6 +334,10 @@ $nursing = $nursingHistory[0] ?? null;
 $dressingRecordService = $dressingTablesReady ? new DressingRecordService($pdo, null, $permissionService) : null;
 $dressingRecords = $dressingRecordService ? $dressingRecordService->listByVisit($visitId, $currentUser) : [];
 $latestDressingRecord = $dressingRecords[0] ?? null;
+$dressingRequestService = $dressingRequestTablesReady ? new DressingRequestService($pdo, $permissionService) : null;
+$canCreateDressingRequest = $dressingRequestService !== null
+    && $permissionService->hasPermission('create_dressing_request', $currentUser)
+    && $permissionService->canCreateConsultation($visit, $currentUser);
 $medicationAdministrationService = $medicationAdministrationTablesReady ? new MedicationAdministrationService($pdo, null, $permissionService) : null;
 $medicationAdministrationRecords = $medicationAdministrationService ? $medicationAdministrationService->listByVisit($visitId, $currentUser) : [];
 $latestMedicationAdministrationRecord = $medicationAdministrationRecords[0] ?? null;

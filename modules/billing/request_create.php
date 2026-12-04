@@ -27,7 +27,18 @@ if (!$billingTablesReady || !$billingRequestsReady) {
 }
 
 $items = $accountsService->searchItems(['status' => 'active'], $currentUser);
-$items = array_values(array_filter($items, static fn (array $item): bool => !empty($item['is_active'])));
+$items = array_values(array_filter($items, static function (array $item): bool {
+    if (empty($item['is_active'])) {
+        return false;
+    }
+    $code = strtolower(trim((string)($item['item_code'] ?? '')));
+    $name = strtolower(trim((string)($item['item_name'] ?? '')));
+    return !str_starts_with($code, 'gen-srv-')
+        && !str_starts_with($code, 'reg-')
+        && !str_contains($name, 'registration')
+        && !str_contains($name, 'renewal')
+        && !str_contains($name, 'family card');
+}));
 $sourceModule = trim((string)($_GET['source_module'] ?? 'General'));
 $sourceRecordId = filter_input(INPUT_GET, 'source_record_id', FILTER_VALIDATE_INT) ?: null;
 $defaultDescription = trim((string)($_GET['description'] ?? ''));

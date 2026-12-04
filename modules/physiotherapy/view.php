@@ -33,6 +33,7 @@ $latestSession = $physiotherapyService->getResult($recordId, $currentUser);
 $sessions = $physiotherapyService->listSessions($recordId, $currentUser);
 $billingGate = new ClinicalBillingGateService($pdo);
 $billingClearance = $billingGate->status('Physiotherapy', $recordId, (int)$record['visit_id'], $currentUser);
+$treatmentWindow = $billingGate->treatmentWindow('Physiotherapy', $recordId, (int)$record['visit_id'], $currentUser);
 $billingCleared = (bool)($billingClearance['cleared'] ?? false);
 $canCancelForBilling = $billingGate->cancellationErrors('Physiotherapy', $recordId, (int)$record['visit_id'], $currentUser) === [];
 $canEdit = $permissionService->canEditPhysiotherapy($visit, $currentUser);
@@ -53,8 +54,8 @@ if ($isClosed) {
     $addSessionBlockedReason = 'Add Session is unavailable because this physiotherapy record is completed or cancelled.';
 } elseif (!$billingCleared) {
     $addSessionBlockedReason = 'Add Session is unavailable until Accounts clears this physiotherapy request for payment.';
-} elseif ($sessionCount >= 1) {
-    $addSessionBlockedReason = 'Only one physiotherapy session can be added to each physiotherapy record.';
+} elseif (($treatmentWindow['active'] ?? false) !== true) {
+    $addSessionBlockedReason = 'The 30-day Physiotherapy treatment window has expired.';
 } elseif (!$canManageSessions) {
     $addSessionBlockedReason = 'Add Session is available to authorized Physiotherapy users when the encounter is currently in the Physiotherapy department. If the patient is ready for physiotherapy treatment, transfer and receive the encounter in Physiotherapy first.';
 }
@@ -97,7 +98,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
             <a class="btn-secondary" href="<?= e(physiotherapyBackToWorkspace((int)$record['visit_id'])) ?>">Workspace</a>
             <a class="btn-secondary" href="history.php?visit=<?= (int)$record['visit_id'] ?>">History</a>
             <a class="btn-secondary" href="#sessions">Sessions</a>
-            <?php if ($billingCleared && !$isClosed && !$recordIsClosed && $canManageSessions && $sessionCount < 1): ?>
+            <?php if ($billingCleared && ($treatmentWindow['active'] ?? false) && !$isClosed && !$recordIsClosed && $canManageSessions): ?>
                 <a class="btn-primary" href="report.php?record=<?= (int)$record['id'] ?>">Add New Session</a>
             <?php endif; ?>
             <?php if (!$isClosed && $permissionService->canCreateBillingRequest($currentUser)): ?>
@@ -113,6 +114,9 @@ require __DIR__ . '/../../layouts/sidebar.php';
             <div class="summary-item"><span class="summary-label">Source</span> <span class="summary-value"><?= e((string)$record['record_source']) ?></span></div>
             <div class="summary-item"><span class="summary-label">Status</span> <span class="summary-value"><?= e((string)$record['status']) ?></span></div>
             <div class="summary-item"><span class="summary-label">Accounts Clearance</span> <span class="summary-value"><?= e((string)($billingClearance['label'] ?? 'Unknown')) ?></span></div>
+            <?php if (!empty($treatmentWindow['ends_at'])): ?>
+                <div class="summary-item"><span class="summary-label">Treatment Window</span> <span class="summary-value">Until <?= e(date('d M Y H:i', strtotime((string)$treatmentWindow['ends_at']))) ?></span></div>
+            <?php endif; ?>
             <div class="summary-item"><span class="summary-label">Physiotherapist</span> <span class="summary-value"><?= e((string)($record['physiotherapist_name'] ?? '-')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Created By</span> <span class="summary-value"><?= e((string)($record['created_by_name'] ?? '-')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Created At</span> <span class="summary-value"><?= e((string)($record['created_at'] ?? '-')) ?></span></div>
@@ -177,7 +181,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
         <div class="section-heading">
             <h3>Sessions</h3>
             <div class="form-actions">
-                <?php if ($billingCleared && !$isClosed && !$recordIsClosed && $canManageSessions && $sessionCount < 1): ?>
+                <?php if ($billingCleared && ($treatmentWindow['active'] ?? false) && !$isClosed && !$recordIsClosed && $canManageSessions): ?>
                     <a class="btn-primary" href="report.php?record=<?= (int)$record['id'] ?>">Add New Session</a>
                 <?php endif; ?>
             </div>
@@ -215,7 +219,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                                 <td><?php hmsRenderNarrative((string)($session['next_plan'] ?? '-')); ?></td>
                                 <td><?= e((string)($session['recorded_by_name'] ?? '-')) ?></td>
                                 <td>
-                                    <?php if ($billingCleared && !$isClosed && !$recordIsClosed && $canManageSessions): ?>
+                                    <?php if ($billingCleared && ($treatmentWindow['active'] ?? false) && !$isClosed && !$recordIsClosed && $canManageSessions): ?>
                                         <a class="btn-secondary btn-sm" href="report.php?session=<?= (int)$session['id'] ?>">Edit</a>
                                     <?php endif; ?>
                                 </td>
@@ -253,7 +257,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
                 <form method="post" action="complete.php" onsubmit="return confirm('Complete this physiotherapy record?');">
                     <?= csrfField() ?>
                     <input type="hidden" name="id" value="<?= (int)$record['id'] ?>">
-                    <button type="submit" class="btn-primary">Complete</button>
+                    <button type="submit" class="btn-primary">Complete Record</button>
                 </form>
             <?php endif; ?>
             <?php if (!$isPhysiotherapyUser && $canCancelForBilling && !$isClosed && $canEdit && (string)$record['status'] === 'Active'): ?>

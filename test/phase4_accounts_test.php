@@ -84,8 +84,8 @@ try {
     assertAccounts(!str_contains(file_get_contents(__DIR__ . '/../modules/visits/partials/workspace_navigation.php'), '/modules/accounts/index.php'), 'Encounter Workspace gained an Accounts tab unexpectedly.');
 
     assertAccounts((new PermissionService($pdo))->canViewBillableItems($accounts), 'Accountant should be able to view billable items.');
-    assertAccounts(!(new PermissionService($pdo))->canCreateBillableItems($accounts), 'Accountant should not create Pharmacy-owned price catalogue items.');
-    assertAccounts(!(new PermissionService($pdo))->canEditBillableItems($accounts), 'Accountant should not edit Pharmacy-owned price catalogue items.');
+    assertAccounts((new PermissionService($pdo))->canCreateBillableItems($accounts), 'Accountant should create drug and consumable price catalogue items.');
+    assertAccounts((new PermissionService($pdo))->canEditBillableItems($accounts), 'Accountant should edit drug and consumable price catalogue items.');
     assertAccounts(!(new PermissionService($pdo))->canManageBillableItemStatus($accounts), 'Accountant should not manage Pharmacy-owned price catalogue item status.');
     assertAccounts((new PermissionService($pdo))->canViewBillableItems($doctor), 'Doctor should be able to view billable items.');
     assertAccounts(!(new PermissionService($pdo))->canCreateBillableItems($doctor), 'Doctor should not be able to create billable items.');

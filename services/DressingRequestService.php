@@ -24,8 +24,12 @@ class DressingRequestService
     {
         try {
             $visit = $this->visit((int)($data['visit_id'] ?? 0));
+            $isDoctorOrigin = $this->permissionService->isAdministrator($user)
+                || in_array((string)($user['role_name'] ?? ''), ['Doctor', 'Emergency Doctor'], true)
+                || in_array((string)($user['department_name'] ?? ''), ['Doctor', 'Emergency'], true);
             if (!$visit || !$this->permissionService->canCreateConsultation($visit, $user)
-                || !$this->permissionService->hasPermission('create_dressing_request', $user)) {
+                || !$this->permissionService->hasPermission('create_dressing_request', $user)
+                || !$isDoctorOrigin) {
                 return $this->failure(['You are not allowed to request dressing care.']);
             }
 

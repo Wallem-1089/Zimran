@@ -96,9 +96,13 @@ function storeMovementDepartmentOptions(PDO $pdo, array $currentUser, string $mo
         ));
     }
 
+    // Store may issue stock to any active destination department. It cannot
+    // issue to itself; Pharmacy retains its own rule for issuing onward drug
+    // stock when a Pharmacy user performs the movement.
     return array_values(array_filter(
         $departments,
-        static fn (array $department): bool => $pharmacyDepartmentId !== null && (int)$department['id'] === $pharmacyDepartmentId
+        static fn (array $department): bool => $storeDepartmentId === null
+            || (int)$department['id'] !== $storeDepartmentId
     ));
 }
 

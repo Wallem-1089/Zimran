@@ -37,6 +37,19 @@ $emergencyWorklistHref = '';
 $departmentNotificationCount = 0;
 $userNotificationCount = 0;
 
+// The layout is also rendered by lightweight smoke tests and maintenance
+// pages that do not bootstrap a database connection. Keep the sidebar
+// renderable in that context instead of dereferencing an unset service.
+$sidebarPermissionService = new class {
+    public function __call(string $name, array $arguments): bool
+    {
+        return false;
+    }
+};
+$sidebarDepartment = '';
+$sidebarIsAdmin = false;
+$sidebarIsAdministrationUser = false;
+
 if ($currentUser && isset($pdo)) {
     require_once __DIR__ . '/../services/PermissionService.php';
     require_once __DIR__ . '/../services/DepartmentNotificationService.php';
@@ -187,6 +200,7 @@ if ($currentUser && isset($pdo)) {
         && $sidebarOwnsDepartmentModule(['Accountant', 'Accounts'], ['Accounts']);
 
     $canAccessReportsSidebar = $sidebarIsAdmin
+        || $sidebarPermissionService->isAdministrationUser($currentUser)
         || $sidebarPermissionService->canViewEmergencyReports($currentUser)
         || (
             $sidebarDepartmentIn(['Accounts'])

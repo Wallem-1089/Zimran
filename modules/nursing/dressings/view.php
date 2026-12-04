@@ -48,9 +48,6 @@ require __DIR__ . '/../../../layouts/sidebar.php';
             <button class="btn-secondary" type="button" onclick="window.print()">Print Dressing Record</button>
             <a class="btn-secondary" href="history.php?visit=<?= (int)$record['visit_id'] ?>">Dressing Book</a>
             <a class="btn-secondary" href="<?= e(dressingBackToWorkspace((int)$record['visit_id'])) ?>">Workspace</a>
-            <?php if ($canRequestBilling): ?>
-                <a class="btn-secondary" href="../../billing/request_create.php?visit=<?= (int)$record['visit_id'] ?>&source_module=Dressing&source_record_id=<?= (int)$record['id'] ?>&description=<?= urlencode('Dressing: ' . (string)($record['wound_site'] ?? 'Dressing care')) ?>">Request Billing</a>
-            <?php endif; ?>
             <?php if ($canEdit): ?><a class="btn-primary" href="edit.php?id=<?= (int)$record['id'] ?>">Edit</a><?php endif; ?>
         </div>
     </div>

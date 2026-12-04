@@ -201,7 +201,7 @@ try {
         'invoice_id' => (int)$physioInvoice['id'],
         'amount' => (float)$physioInvoice['balance_due'],
         'payment_method' => 'Cash',
-        'reference' => 'P36-PHY-PAID',
+        'reference' => '10004',
     ], $accounts), 'Pay physiotherapy invoice');
 
     $worklist = $service->listWorklist($physio, ['status' => 'Active']);

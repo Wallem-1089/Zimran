@@ -271,7 +271,7 @@ class StockRequestService
             $items = $this->lockItems($requestId);
             if (!$this->requestHasIssuableLineForUser($items, $user)) {
                 $this->rollback();
-                return $this->failure(['This stock request has no items your department can issue. Pharmacy issues drug stock; Store issues consumables.']);
+                return $this->failure(['This stock request has no items your department can issue.']);
             }
 
             $issuedAny = false;
@@ -635,7 +635,7 @@ class StockRequestService
         }
 
         if (strcasecmp($activeDepartmentName, 'Store') === 0) {
-            return !$isDrugStock;
+            return true;
         }
 
         return false;
@@ -648,7 +648,7 @@ class StockRequestService
             return $itemName . ' is not drug stock. Pharmacy can only issue drug stock requests.';
         }
 
-        return $itemName . ' is drug stock. Pharmacy must issue drug stock requests after Store moves stock into Pharmacy.';
+        return $itemName . ' cannot be issued by this department.';
     }
 
     private function isDrugStockCategory(string $category): bool

@@ -37,7 +37,7 @@ require __DIR__ . '/../../layouts/sidebar.php';
     <form class="card" method="post" action="issue_save.php">
         <?= csrfField() ?>
         <input type="hidden" name="id" value="<?= (int)$request['id'] ?>">
-        <p class="text-muted">Enter the quantity being issued now. Pharmacy issues drug stock requests; Store issues consumable stock requests. Leave a row as 0 to skip it.</p>
+        <p class="text-muted">Enter the quantity being issued now. Store can issue stock to any department; Pharmacy can issue drug stock onward to requesting departments. Leave a row as 0 to skip it.</p>
         <div class="table-responsive">
             <table class="table">
                 <thead><tr><th>Item</th><th>Requested</th><th>Already Issued</th><th>Remaining</th><th>Issue Now</th></tr></thead>

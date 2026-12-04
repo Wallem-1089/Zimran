@@ -380,7 +380,7 @@ try {
         'invoice_id' => (int)$invoiceAfterDiscount['id'],
         'amount' => 1000,
         'payment_method' => 'Cash',
-        'reference' => 'RCPT-001',
+        'reference' => '10007',
         'notes' => 'Partial payment.',
     ], $accounts), 'Partial payment');
     $invoiceAfterPartial = $billingService->getInvoiceByVisit($visitId, $accounts);
@@ -391,7 +391,8 @@ try {
         'invoice_id' => (int)$invoiceAfterPartial['id'],
         'amount' => 1000,
         'payment_method' => 'Transfer',
-        'reference' => 'RCPT-002',
+        'receiving_bank' => 'Zenith',
+        'reference' => '10008',
         'notes' => 'Second partial payment.',
     ], $accounts), 'Full payment');
     $paymentId = (int)$paymentTwo['payment_id'];
@@ -403,7 +404,8 @@ try {
         'invoice_id' => (int)$invoiceAfterFull['id'],
         'amount' => 1600,
         'payment_method' => 'Transfer',
-        'reference' => 'RCPT-003',
+        'receiving_bank' => 'Zenith',
+        'reference' => '10009',
         'notes' => 'Final settlement.',
     ], $accounts), 'Final payment');
     $paymentId = (int)$paymentThree['payment_id'];
@@ -455,7 +457,7 @@ try {
         'invoice_id' => (int)$labInvoice['invoice_id'],
         'amount' => 1200,
         'payment_method' => 'Cash',
-        'reference' => 'RCPT-LAB-GATE',
+        'reference' => '10010',
     ], $accounts), 'Pay laboratory gate invoice');
     $allowedPaid = requireBillingSuccess($laboratoryService->startRequest($labRequestId, $laboratory), 'Laboratory starts after billing clearance');
     assertBilling(($allowedPaid['success'] ?? false) === true, 'Laboratory did not start after Accounts clearance.');
@@ -520,7 +522,7 @@ try {
         'invoice_id' => (int)$invoiceAfterFull['id'],
         'amount' => 1,
         'payment_method' => 'Cash',
-        'reference' => 'RCPT-OVER',
+        'reference' => '10011',
         'notes' => 'Should fail.',
     ], $accounts);
     assertBilling(($overBalance['success'] ?? false) === false, 'Over-balance payment was accepted.');
@@ -546,7 +548,7 @@ try {
         'invoice_id' => (int)$invoiceAfterFull['id'],
         'amount' => 1,
         'payment_method' => 'Cash',
-        'reference' => 'RCPT-DOCTOR',
+        'reference' => '10012',
     ], $doctor)['success'] ?? false) === false, 'Doctor should not record payments.');
     assertBilling(($billingService->createCharge([
         'visit_id' => $visitId,
@@ -596,7 +598,7 @@ try {
         'invoice_id' => (int)$cancelledInvoice['invoice_id'],
         'amount' => 1,
         'payment_method' => 'Cash',
-        'reference' => 'RCPT-CANCELLED',
+        'reference' => '10013',
     ], $accounts);
     assertBilling(($cancelledPayment['success'] ?? false) === false, 'Cancelled encounter accepted a payment.');
 

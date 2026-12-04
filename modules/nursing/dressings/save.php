@@ -20,6 +20,11 @@ if (!$permissionService->canCreateNursing($visit, $currentUser)) {
     exit('Dressing record creation is denied.');
 }
 
+if ((int)($_POST['dressing_request_id'] ?? 0) <= 0) {
+    http_response_code(403);
+    exit('A doctor dressing request is required before Nursing can create a dressing record.');
+}
+
 $result = $dressingRecordService->create($_POST, $currentUser);
 if (($result['success'] ?? false) === true) {
     $configuredResult = $configurableFormService->saveResponse(

@@ -327,9 +327,6 @@ class PhysiotherapyService
 
             $visit = $this->lockVisit((int)$record['visit_id']);
             $errors = $this->validateSessionMutation($record, $visit, $user, 'manage_physiotherapy_sessions');
-            if ($this->countSessions($recordId) >= 1) {
-                $errors[] = 'Only one physiotherapy session can be added to each physiotherapy record.';
-            }
             $sessionDate = $this->parseSessionDate($data['session_date'] ?? null);
             $treatmentGiven = $this->requiredText($data['treatment_given'] ?? '');
             $patientResponse = $this->nullableText($data['patient_response'] ?? null);
@@ -351,6 +348,16 @@ class PhysiotherapyService
             if ($nextPlan !== null && $this->textLength($nextPlan) > 10000) {
                 $errors[] = 'Next plan is too long.';
             }
+            $errors = array_merge(
+                $errors,
+                $this->billingGateService->treatmentWindowErrors(
+                    'Physiotherapy',
+                    $recordId,
+                    (int)$record['visit_id'],
+                    $user,
+                    $sessionDate
+                )
+            );
 
             if ($errors !== []) {
                 $this->rollback();
@@ -819,6 +826,16 @@ class PhysiotherapyService
             $errors[] = 'You cannot manage physiotherapy sessions.';
         }
 
+        $errors = array_merge(
+            $errors,
+            $this->billingGateService->treatmentWindowErrors(
+                'Physiotherapy',
+                (int)$record['id'],
+                (int)$record['visit_id'],
+                $user
+            )
+        );
+
         return $errors;
     }
 
@@ -828,10 +845,6 @@ class PhysiotherapyService
 
         if ((string)($record['status'] ?? '') !== 'Active') {
             $errors[] = 'Only active physiotherapy records can be completed.';
-        }
-
-        if (!$this->hasMeaningfulRecordContent($record)) {
-            $errors[] = 'Add assessment and treatment plan before completing the physiotherapy record.';
         }
 
         if ($this->countSessions((int)$record['id']) < 1) {

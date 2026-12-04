@@ -207,6 +207,10 @@ class ClinicalBillingGateService
         }
         $where[] = 'LOWER(COALESCE(bi.item_type, \'\')) IN (' . implode(',', $typePlaceholders) . ')';
         $where[] = "NOT (
+            bi.department_id IS NULL
+            AND LOWER(COALESCE(bi.item_code, '')) LIKE 'gen-srv-%'
+        )";
+        $where[] = "NOT (
             LOWER(COALESCE(bi.item_code, '')) LIKE 'reg-%'
             OR LOWER(COALESCE(bi.item_name, '')) LIKE '%registration%'
             OR LOWER(COALESCE(bi.item_name, '')) LIKE '%renewal%'
@@ -289,6 +293,105 @@ class ClinicalBillingGateService
         return ['Accounts clearance is required before this department can work on the request. Current billing status: ' . (string)$status['label'] . '.'];
     }
 
+    /**
+     * Return the active treatment window for services that allow follow-up
+     * work after payment. The window starts when the encounter invoice was
+     * cleared and lasts for 30 calendar days.
+     */
+    public function treatmentWindow(string $sourceModule, int $sourceRecordId, int $visitId, ?array $user = null): array
+    {
+        $status = $this->status($sourceModule, $sourceRecordId, $visitId, $user);
+        if (($status['cleared'] ?? false) !== true) {
+            return [
+                'active' => false,
+                'bypass' => false,
+                'cleared' => false,
+                'cleared_at' => null,
+                'ends_at' => null,
+                'label' => (string)($status['label'] ?? 'Awaiting Accounts clearance.'),
+            ];
+        }
+
+        if (($status['bypass'] ?? false) === true) {
+            return [
+                'active' => true,
+                'bypass' => true,
+                'cleared' => true,
+                'cleared_at' => null,
+                'ends_at' => null,
+                'label' => (string)($status['label'] ?? 'Override'),
+            ];
+        }
+
+        $request = $status['billing_request'] ?? null;
+        $clearedAt = $this->billingClearanceDate($visitId, is_array($request) ? $request : null);
+        if ($clearedAt === null) {
+            return [
+                'active' => true,
+                'bypass' => false,
+                'cleared' => true,
+                'cleared_at' => null,
+                'ends_at' => null,
+                'label' => 'Accounts cleared',
+            ];
+        }
+
+        try {
+            $start = new DateTimeImmutable($clearedAt);
+            $endsAt = $start->modify('+30 days');
+            return [
+                'active' => new DateTimeImmutable('now') <= $endsAt,
+                'bypass' => false,
+                'cleared' => true,
+                'cleared_at' => $start->format('Y-m-d H:i:s'),
+                'ends_at' => $endsAt->format('Y-m-d H:i:s'),
+                'label' => 'Valid until ' . $endsAt->format('d M Y H:i'),
+            ];
+        } catch (Throwable) {
+            return [
+                'active' => true,
+                'bypass' => false,
+                'cleared' => true,
+                'cleared_at' => null,
+                'ends_at' => null,
+                'label' => 'Accounts cleared',
+            ];
+        }
+    }
+
+    public function treatmentWindowErrors(
+        string $sourceModule,
+        int $sourceRecordId,
+        int $visitId,
+        ?array $user = null,
+        ?DateTimeImmutable $activityDate = null
+    ): array {
+        $window = $this->treatmentWindow($sourceModule, $sourceRecordId, $visitId, $user);
+        if (($window['cleared'] ?? false) !== true) {
+            return [];
+        }
+        if (($window['bypass'] ?? false) === true || ($window['active'] ?? false) !== true) {
+            if (($window['active'] ?? false) !== true) {
+                return ['The 30-day Physiotherapy treatment window expired on ' . (string)$window['ends_at'] . '.'];
+            }
+            return [];
+        }
+
+        if (!empty($window['ends_at'])) {
+            try {
+                $endsAt = new DateTimeImmutable((string)$window['ends_at']);
+                $date = $activityDate ?? new DateTimeImmutable('now');
+                if ($date > $endsAt) {
+                    return ['This Physiotherapy activity is outside the 30-day treatment window, which ended on ' . $endsAt->format('d M Y H:i') . '.'];
+                }
+            } catch (Throwable) {
+                // A missing/unparseable legacy date should not lock existing records.
+            }
+        }
+
+        return [];
+    }
+
     public function cancellationErrors(string $sourceModule, int $sourceRecordId, int $visitId, ?array $user = null): array
     {
         if ($this->isSuperAdministrator($user)) {
@@ -362,6 +465,42 @@ class ClinicalBillingGateService
 
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
+    }
+
+    private function billingClearanceDate(int $visitId, ?array $request): ?string
+    {
+        try {
+            $statement = $this->pdo->prepare('
+                SELECT i.total_amount, i.updated_at, p.amount, p.created_at
+                FROM invoices i
+                LEFT JOIN payments p ON p.invoice_id = i.id
+                WHERE i.visit_id = :visit_id
+                  AND i.status = \'Paid\'
+                ORDER BY i.id DESC, p.created_at ASC, p.id ASC
+            ');
+            $statement->execute([':visit_id' => $visitId]);
+            $invoiceRows = $statement->fetchAll(PDO::FETCH_ASSOC);
+            if ($invoiceRows !== []) {
+                $invoiceTotal = (float)($invoiceRows[0]['total_amount'] ?? 0.0);
+                $paid = 0.0;
+                foreach ($invoiceRows as $invoiceRow) {
+                    $paid += (float)($invoiceRow['amount'] ?? 0.0);
+                    if ($invoiceTotal > 0.0 && $paid + 0.00001 >= $invoiceTotal) {
+                        return (string)($invoiceRow['created_at'] ?: $invoiceRows[0]['updated_at']);
+                    }
+                }
+
+                return (string)($invoiceRows[0]['updated_at'] ?? '');
+            }
+
+            return $request !== null
+                ? (string)($request['reviewed_at'] ?: $request['updated_at'] ?: $request['created_at'])
+                : null;
+        } catch (Throwable) {
+            return $request !== null
+                ? (string)($request['reviewed_at'] ?: $request['updated_at'] ?: $request['created_at'])
+                : null;
+        }
     }
 
     private function isSuperAdministrator(?array $user): bool

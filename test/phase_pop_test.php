@@ -176,7 +176,7 @@ requirePopSuccess($billingService->recordPayment([
     'invoice_id' => (int)$plasterInvoice['id'],
     'amount' => (float)$plasterInvoice['balance_due'],
     'payment_method' => 'Cash',
-    'reference' => 'POP-PAID',
+    'reference' => '10002',
 ], $accounts), 'Pay Plaster invoice');
 assertPop(popWorklistContains($popService->listWorklist($popTech, ['status' => 'Requested']), $clinicalRequestId), 'Plaster worklist did not show the clinical request.');
 
