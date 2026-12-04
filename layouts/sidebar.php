@@ -534,6 +534,24 @@ $sidebarBranding = appBranding($pdo ?? null);
 
                 </li>
 
+                <li class="sidebar-subitem">
+                    <a href="<?= e($baseUrl) ?>/modules/medical_records/general_service_requests.php">
+                        General Service Requests
+                    </a>
+                </li>
+
+                <li class="sidebar-subitem">
+                    <a href="<?= e($baseUrl) ?>/modules/medical_records/general_service_paid.php">
+                        Paid General Services
+                    </a>
+                </li>
+
+                <li class="sidebar-subitem">
+                    <a href="<?= e($baseUrl) ?>/modules/medical_records/general_service_history.php">
+                        General Service History
+                    </a>
+                </li>
+
             <?php endif; ?>
 
             <?php if ($canAccessLaboratorySidebar): ?>
@@ -602,6 +620,24 @@ $sidebarBranding = appBranding($pdo ?? null);
 
                     </a>
 
+                </li>
+
+                <li class="sidebar-subitem">
+                    <a href="<?= e($baseUrl) ?>/modules/physiotherapy/medical_aid_requests.php">
+                        Medical Aid Requests
+                    </a>
+                </li>
+
+                <li class="sidebar-subitem">
+                    <a href="<?= e($baseUrl) ?>/modules/physiotherapy/medical_aid_paid.php">
+                        Paid Medical Aid
+                    </a>
+                </li>
+
+                <li class="sidebar-subitem">
+                    <a href="<?= e($baseUrl) ?>/modules/physiotherapy/medical_aid_history.php">
+                        Medical Aid History
+                    </a>
                 </li>
 
             <?php endif; ?>

@@ -37,6 +37,7 @@ $canCreateClinicalDressingRequest = isset($permissionService)
 $canCreateGeneralServiceRequest = isset($permissionService)
     && $permissionService->canCreateBillingRequest($currentUser)
     && !$isClosedEncounter;
+$canCreateMedicalAidRequest = $canCreateGeneralServiceRequest;
 ?>
 
 <section id="tab-consultation" class="workspace-tab">
@@ -72,6 +73,7 @@ $canCreateGeneralServiceRequest = isset($permissionService)
         || $canStartClinicalTheatreRecord
         || $canCreateClinicalPrescription
         || $canCreateClinicalDressingRequest
+        || $canCreateMedicalAidRequest
     )): ?>
         <div class="card">
             <div class="card-header">
@@ -109,8 +111,29 @@ $canCreateGeneralServiceRequest = isset($permissionService)
                     <?php if ($canCreateGeneralServiceRequest): ?>
                         <a class="btn-secondary" href="../billing/general_service_request.php?visit=<?= (int)$visit['id'] ?>">Request General Service</a>
                     <?php endif; ?>
+                    <?php if ($canCreateMedicalAidRequest): ?>
+                        <a class="btn-secondary" href="../billing/medical_aid_request.php?visit=<?= (int)$visit['id'] ?>">Request Medical Aid</a>
+                    <?php endif; ?>
                 </div>
             </div>
+            <?php $medicalAidRequests = array_values(array_filter((array)($billingRequests ?? []), static fn (array $request): bool => (string)($request['source_module'] ?? '') === 'Medical Aid')); ?>
+            <?php if ($medicalAidRequests !== []): ?>
+                <div class="table-container" style="margin-top:1rem;">
+                    <h4>Medical Aid Requests</h4>
+                    <table>
+                        <thead><tr><th>Request</th><th>Item / Description</th><th>Status</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($medicalAidRequests as $request): ?>
+                            <tr>
+                                <td>#<?= (int)($request['id'] ?? 0) ?></td>
+                                <td><?= e((string)($request['description'] ?? 'Medical Aid')) ?></td>
+                                <td><?= e((string)($request['status'] ?? 'Pending')) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 

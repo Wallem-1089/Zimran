@@ -104,23 +104,38 @@ class PatientStockUsageService
             }
 
             $billingRequestId = null;
-            if (!empty($data['request_billing'])) {
-                $item = $this->inventoryItem($itemId);
-                $billing = $this->billingService->createBillingRequest([
-                    'visit_id' => (int)$visit['id'],
-                    'department_id' => $departmentId,
-                    'source_module' => 'Patient Stock Usage',
-                    'source_record_id' => $usageId,
-                    'description' => $this->billingDescription($item, $quantity, $visit),
-                    'suggested_billable_item_id' => $item['billable_item_id'] ?? null,
-                    'quantity' => $quantity,
-                ], $user);
-                if (!($billing['success'] ?? false)) {
-                    $this->rollbackIfOwned($ownsTransaction);
-                    return $this->failure($billing['errors'] ?? ['Unable to create billing request.']);
-                }
-                $billingRequestId = (int)$billing['billing_request_id'];
+            // Patient stock used is billable by definition. Resolve the linked
+            // catalogue item (including legacy inventory rows that were never
+            // linked) and always send the request to Accounts.
+            $item = $this->inventoryItem($itemId);
+            $resolvedBillableItemId = (int)($item['resolved_billable_item_id'] ?? 0);
+            if ($resolvedBillableItemId <= 0) {
+                $this->rollbackIfOwned($ownsTransaction);
+                return $this->failure([
+                    'This inventory item has no active billable item. Link it in the inventory catalogue before recording patient stock usage.',
+                ]);
             }
+            if (empty($item['billable_item_id'])) {
+                $link = $this->pdo->prepare('UPDATE inventory_items SET billable_item_id = :billable_item_id, updated_at = NOW() WHERE id = :id');
+                $link->execute([
+                    ':billable_item_id' => $resolvedBillableItemId,
+                    ':id' => $itemId,
+                ]);
+            }
+            $billing = $this->billingService->createBillingRequest([
+                'visit_id' => (int)$visit['id'],
+                'department_id' => $departmentId,
+                'source_module' => 'Patient Stock Usage',
+                'source_record_id' => $usageId,
+                'description' => $this->billingDescription($item, $quantity, $visit),
+                'suggested_billable_item_id' => $resolvedBillableItemId,
+                'quantity' => $quantity,
+            ], $user);
+            if (!($billing['success'] ?? false)) {
+                $this->rollbackIfOwned($ownsTransaction);
+                return $this->failure($billing['errors'] ?? ['Unable to create billing request.']);
+            }
+            $billingRequestId = (int)$billing['billing_request_id'];
 
             $update = $this->pdo->prepare('
                 UPDATE patient_stock_usage
@@ -228,10 +243,17 @@ class PatientStockUsageService
                 ii.unit,
                 ii.billable_item_id,
                 bi.item_name AS billable_item_name,
-                bi.unit_price AS billable_item_price
+                bi.unit_price AS billable_item_price,
+                COALESCE(bi.id, fallback_bi.id) AS resolved_billable_item_id,
+                COALESCE(bi.item_name, fallback_bi.item_name) AS resolved_billable_item_name,
+                COALESCE(bi.unit_price, fallback_bi.unit_price) AS resolved_billable_item_price
             FROM department_stock_balances dsb
             INNER JOIN inventory_items ii ON ii.id = dsb.inventory_item_id
-            LEFT JOIN billable_items bi ON bi.id = ii.billable_item_id
+            LEFT JOIN billable_items bi ON bi.id = ii.billable_item_id AND bi.is_active = 1
+            LEFT JOIN billable_items fallback_bi
+                ON fallback_bi.is_active = 1
+                AND (UPPER(TRIM(fallback_bi.item_name)) = UPPER(TRIM(ii.item_name))
+                     OR UPPER(TRIM(fallback_bi.item_code)) = UPPER(TRIM(ii.item_code)))
             WHERE dsb.department_id = :department_id
               AND dsb.quantity > 0
               AND ii.is_active = 1
@@ -320,9 +342,18 @@ class PatientStockUsageService
     private function inventoryItem(int $itemId): ?array
     {
         $stmt = $this->pdo->prepare('
-            SELECT ii.*, bi.item_name AS billable_item_name, bi.unit_price AS billable_item_price
+            SELECT ii.*,
+                   bi.item_name AS billable_item_name,
+                   bi.unit_price AS billable_item_price,
+                   COALESCE(bi.id, fallback_bi.id) AS resolved_billable_item_id,
+                   COALESCE(bi.item_name, fallback_bi.item_name) AS resolved_billable_item_name
             FROM inventory_items ii
             LEFT JOIN billable_items bi ON bi.id = ii.billable_item_id
+                AND bi.is_active = 1
+            LEFT JOIN billable_items fallback_bi
+                ON fallback_bi.is_active = 1
+                AND (UPPER(TRIM(fallback_bi.item_name)) = UPPER(TRIM(ii.item_name))
+                     OR UPPER(TRIM(fallback_bi.item_code)) = UPPER(TRIM(ii.item_code)))
             WHERE ii.id = :id
             LIMIT 1
         ');

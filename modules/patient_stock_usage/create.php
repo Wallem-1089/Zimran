@@ -136,7 +136,11 @@ require __DIR__ . '/../../layouts/sidebar.php';
                         <option value="<?= (int)$stock['inventory_item_id'] ?>" <?= (int)($old['inventory_item_id'] ?? 0) === (int)$stock['inventory_item_id'] ? 'selected' : '' ?>>
                             <?= e((string)$stock['item_name']) ?>
                             — available <?= e((string)$stock['quantity']) ?> <?= e((string)($stock['unit'] ?? '')) ?>
-                            <?= !empty($stock['billable_item_id']) ? ' / billable' : '' ?>
+                            <?php if (!empty($stock['resolved_billable_item_id'])): ?>
+                                / billed as <?= e((string)($stock['resolved_billable_item_name'] ?? 'Linked billable item')) ?>
+                            <?php else: ?>
+                                / no billable item linked
+                            <?php endif; ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -157,11 +161,8 @@ require __DIR__ . '/../../layouts/sidebar.php';
             </div>
 
             <div class="form-group full-width">
-                <label>
-                    <input type="checkbox" name="request_billing" value="1" <?= !empty($old['request_billing']) ? 'checked' : '' ?>>
-                    Create Billing Request for Accounts review
-                </label>
-                <small class="text-muted">This does not create a patient charge. Accounts still reviews and posts the official charge.</small>
+                <strong>Accounts billing</strong>
+                <small class="text-muted">A billing request will be created automatically for the linked billable item and sent to Accounts when the stock usage is recorded.</small>
             </div>
         </div>
 
