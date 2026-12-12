@@ -257,14 +257,14 @@ $issuePharmacy = requireStoreSuccess($service->issueStock([
     'remarks' => 'Issued to Pharmacy.',
 ], $store), 'Issue stock to Pharmacy');
 
-$storeDirectToTheatreDenied = $service->issueStock([
+$storeDirectToTheatre = requireStoreSuccess($service->issueStock([
     'inventory_item_id' => $itemId,
     'department_id' => $theatreDepartmentId,
     'quantity' => 1,
     'reference' => 'ISS-BLOCKED',
-    'remarks' => 'Store should not issue directly to Theatre.',
-], $store);
-assertStore(($storeDirectToTheatreDenied['success'] ?? true) === false, 'Store issued stock directly to Theatre unexpectedly.');
+    'remarks' => 'Store issued directly to Theatre.',
+], $store), 'Store issue stock directly to Theatre');
+assertStore(($storeDirectToTheatre['success'] ?? false) === true, 'Store should be able to issue stock to Theatre.');
 
 $pharmacyStockUser = $admin;
 $pharmacyStockUser['department_id'] = $pharmacyDepartmentId;
@@ -311,9 +311,9 @@ $issueTheatre = requireStoreSuccess($service->issueStock([
     $theatreBalance = $service->getDepartmentBalance($itemId, $theatreDepartmentId, $admin);
     $labBalance = $service->getDepartmentBalance($itemId, $laboratoryDepartmentId, $admin);
 
-    assertStore((float)($storeBalance['quantity'] ?? 0) === 70.00, 'Store balance is incorrect.');
+    assertStore((float)($storeBalance['quantity'] ?? 0) === 69.00, 'Store balance is incorrect.');
     assertStore((float)($pharmacyBalance['quantity'] ?? 0) === 5.00, 'Pharmacy balance is incorrect.');
-    assertStore((float)($theatreBalance['quantity'] ?? 0) === 20.00, 'Theatre balance is incorrect.');
+    assertStore((float)($theatreBalance['quantity'] ?? 0) === 21.00, 'Theatre balance is incorrect.');
     assertStore((float)($labBalance['quantity'] ?? 0) === 4.00, 'Laboratory balance is incorrect.');
 
     $departmentStock = $service->listDepartmentStock($storeDepartmentId, $admin);

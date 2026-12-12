@@ -46,6 +46,8 @@ $fields = [
 
     'visit_type',
 
+    'encounter_priority',
+
     'current_department_id'
 
 ];
@@ -294,6 +296,16 @@ require_once __DIR__ . '/../../layouts/sidebar.php';
             'Visit Type',
 
             $visit['visit_type']
+
+        );
+
+        reviewItem(
+
+            'Encounter Priority',
+
+            $visit['encounter_priority'] === 'Express'
+                ? 'Express Consultation (₦20,000 — Accounts clearance required)'
+                : $visit['encounter_priority']
 
         );
 

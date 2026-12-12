@@ -76,6 +76,10 @@ $visit = [
 
         trim($_POST['visit_type'] ?? ''),
 
+    'encounter_priority' =>
+
+        trim($_POST['encounter_priority'] ?? 'Routine'),
+
     'current_department_id' =>
 
         (int)($_POST['current_department_id'] ?? 0)

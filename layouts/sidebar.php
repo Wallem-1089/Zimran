@@ -36,6 +36,7 @@ $emergencyWorklistCount = 0;
 $emergencyWorklistHref = '';
 $departmentNotificationCount = 0;
 $userNotificationCount = 0;
+$dressingRequestCount = 0;
 
 // The layout is also rendered by lightweight smoke tests and maintenance
 // pages that do not bootstrap a database connection. Keep the sidebar
@@ -364,6 +365,20 @@ if ($currentUser && isset($pdo)) {
             }
         }
     }
+
+    if ($sidebarDepartment === 'Nursing' && $sidebarPermissionService->hasPermission('view_dressing_requests', $currentUser)) {
+        try {
+            $stmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = :table');
+            $stmt->execute([':table' => 'dressing_requests']);
+            if ((int)$stmt->fetchColumn() > 0) {
+                $dressingRequestCount = (int)$pdo->query(
+                    "SELECT COUNT(*) FROM dressing_requests WHERE status IN ('Pending', 'In Progress')"
+                )->fetchColumn();
+            }
+        } catch (Throwable) {
+            $dressingRequestCount = 0;
+        }
+    }
     try {
         $userNotificationCount = (new UserNotificationService($pdo))->getUnreadCount((int)($currentUser['id'] ?? 0));
     } catch (Throwable) {
@@ -480,7 +495,7 @@ $sidebarBranding = appBranding($pdo ?? null);
 
                 <?php if ($sidebarDepartment === 'Nursing' && $sidebarPermissionService->hasPermission('view_dressing_requests', $currentUser)): ?>
                     <li class="sidebar-subitem">
-                        <a href="<?= e($baseUrl) ?>/modules/nursing/dressing_requests.php">Dressing Requests</a>
+                        <a href="<?= e($baseUrl) ?>/modules/nursing/dressing_requests.php">Dressing Requests<?= $dressingRequestCount > 0 ? ' (' . (int)$dressingRequestCount . ')' : '' ?></a>
                     </li>
                 <?php endif; ?>
                 <?php if ($sidebarDepartment === 'Nursing' && $sidebarPermissionService->hasPermission('view_nursing', $currentUser)): ?>
@@ -568,6 +583,10 @@ $sidebarBranding = appBranding($pdo ?? null);
                         Laboratory
 
                     </a>
+
+                    <?php if ($sidebarPermissionService->hasPermission('view_blood_entries', $currentUser)): ?>
+                        <ul class="sidebar-subnav"><li class="sidebar-subitem"><a href="<?= e($baseUrl) ?>/modules/laboratory/blood_entries.php">Blood Entry</a></li></ul>
+                    <?php endif; ?>
 
                 </li>
 

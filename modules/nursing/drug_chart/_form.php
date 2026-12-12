@@ -39,6 +39,8 @@ $enableWritingMode ??= isset($permissionService)
                         data-dosage="<?= e((string)($prescription['dosage'] ?? '')) ?>"
                         data-frequency="<?= e((string)($prescription['frequency'] ?? '')) ?>"
                         data-duration="<?= e((string)($prescription['duration'] ?? '')) ?>"
+                        data-quantity="<?= e((string)($prescription['quantity'] ?? '')) ?>"
+                        data-remaining="<?= e((string)($prescription['quantity_remaining'] ?? '')) ?>"
                         data-instructions="<?= e((string)($prescription['instructions'] ?? '')) ?>"
                         <?= $selectedPrescriptionId === (int)$prescription['id'] ? 'selected' : '' ?>
                     >
@@ -59,6 +61,8 @@ $enableWritingMode ??= isset($permissionService)
                     <div class="summary-item"><span class="summary-label">Dosage</span> <span class="summary-value" data-preview="dosage"><?= e((string)($selectedPrescription['dosage'] ?? '-')) ?></span></div>
                     <div class="summary-item"><span class="summary-label">Frequency</span> <span class="summary-value" data-preview="frequency"><?= e((string)($selectedPrescription['frequency'] ?? '-')) ?></span></div>
                     <div class="summary-item"><span class="summary-label">Duration</span> <span class="summary-value" data-preview="duration"><?= e((string)($selectedPrescription['duration'] ?? '-')) ?></span></div>
+                    <div class="summary-item"><span class="summary-label">Prescription Quantity</span> <span class="summary-value" data-preview="quantity"><?= e((string)($selectedPrescription['quantity'] ?? '-')) ?></span></div>
+                    <div class="summary-item"><span class="summary-label">Quantity Remaining</span> <span class="summary-value" data-preview="remaining"><?= e((string)($selectedPrescription['quantity_remaining'] ?? '-')) ?></span></div>
                     <div class="summary-item"><span class="summary-label">Status</span> <span class="summary-value" data-preview="status"><?= e((string)($selectedPrescription['status'] ?? '-')) ?></span></div>
                 </div>
                 <p class="text-muted" data-preview="instructions">
@@ -81,6 +85,12 @@ $enableWritingMode ??= isset($permissionService)
         <div class="form-group">
             <label for="dose_given">Dose Given</label>
             <input id="dose_given" name="dose_given" required maxlength="100" placeholder="e.g. 1 tablet, 5 ml" value="<?= e((string)($record['dose_given'] ?? '')) ?>">
+        </div>
+
+        <div class="form-group">
+            <label for="quantity_given">Quantity Given</label>
+            <input id="quantity_given" name="quantity_given" type="number" min="1" step="1" required value="<?= e((string)($record['quantity_given'] ?? '1')) ?>">
+            <small class="text-muted">Enter the number of units administered in this entry.</small>
         </div>
 
         <div class="form-group">
@@ -125,6 +135,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const frequency = option ? option.getAttribute('data-frequency') || '' : '';
         const duration = option ? option.getAttribute('data-duration') || '' : '';
         const instructions = option ? option.getAttribute('data-instructions') || '' : '';
+        const quantity = option ? option.getAttribute('data-quantity') || '' : '';
+        const remaining = option ? option.getAttribute('data-remaining') || '' : '';
         if (name) {
             medication.value = name;
         }
@@ -140,6 +152,8 @@ document.addEventListener('DOMContentLoaded', function () {
             preview.querySelector('[data-preview="dosage"]').textContent = dosage || '-';
             preview.querySelector('[data-preview="frequency"]').textContent = frequency || '-';
             preview.querySelector('[data-preview="duration"]').textContent = duration || '-';
+            preview.querySelector('[data-preview="quantity"]').textContent = quantity || '-';
+            preview.querySelector('[data-preview="remaining"]').textContent = remaining || '-';
             const statusMatch = option && option.value ? option.textContent.match(/\(([^)]+)\)\s*$/) : null;
             preview.querySelector('[data-preview="status"]').textContent = statusMatch ? statusMatch[1] : '-';
             preview.querySelector('[data-preview="instructions"]').textContent = instructions || 'No prescription instructions recorded.';

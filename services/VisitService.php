@@ -8,6 +8,7 @@ require_once __DIR__ . '/EncounterStateService.php';
 require_once __DIR__ . '/QueueService.php';
 require_once __DIR__ . '/PermissionService.php';
 require_once __DIR__ . '/PatientService.php';
+require_once __DIR__ . '/ClinicalBillingGateService.php';
 
 class VisitService
 {
@@ -42,6 +43,8 @@ class VisitService
     private PermissionService $permissionService;
     private PatientService $patientService;
 
+    private ClinicalBillingGateService $billingGateService;
+
     public function __construct(PDO $pdo)
     {
         $this->pdo = $pdo;
@@ -56,6 +59,7 @@ class VisitService
 
         $this->permissionService = new PermissionService($pdo);
         $this->patientService = new PatientService($pdo);
+        $this->billingGateService = new ClinicalBillingGateService($pdo);
     }
 
     /*
@@ -186,6 +190,7 @@ class VisitService
                 v.created_at AS queued_at,
                 v.visit_number,
                 v.visit_status,
+                v.encounter_priority,
                 v.current_department_received_status,
                 v.patient_id,
                 p.hospital_number,
@@ -217,6 +222,19 @@ class VisitService
         usort($rows, static function (array $a, array $b): int {
             $aPending = (string)($a['worklist_status'] ?? '') === 'Awaiting Receive';
             $bPending = (string)($b['worklist_status'] ?? '') === 'Awaiting Receive';
+
+            $priorityRank = static function (array $row): int {
+                return match ((string)($row['encounter_priority'] ?? 'Routine')) {
+                    'Express' => 0,
+                    'Urgent' => 1,
+                    default => 2,
+                };
+            };
+
+            $priorityDifference = $priorityRank($a) <=> $priorityRank($b);
+            if ($priorityDifference !== 0) {
+                return $priorityDifference;
+            }
 
             if ($aPending !== $bPending) {
                 return $aPending ? -1 : 1;
@@ -279,7 +297,12 @@ class VisitService
         $canCreateEmergencyEncounter = !empty($registrationGate['can_create_emergency_encounter'])
             && $isEmergencyEncounter
             && $this->permissionService->canUseEmergencyWorkflow($creator);
-        if (empty($registrationGate['can_create_encounter']) && !$canCreateEmergencyEncounter) {
+        $canCreateExpressEncounter = (string)($visit['encounter_priority'] ?? 'Routine') === 'Express'
+            && $this->permissionService->hasPermission('create_encounter', $creator);
+        if (empty($registrationGate['can_create_encounter'])
+            && !$canCreateEmergencyEncounter
+            && !$canCreateExpressEncounter
+        ) {
             $errors[] = (string)($registrationGate['message'] ?? 'Patient registration payment must be cleared before creating an encounter.');
         }
     }
@@ -382,6 +405,8 @@ class VisitService
 
                 visit_type,
 
+                encounter_priority,
+
                 current_department_id,
 
                 visit_status,
@@ -405,6 +430,8 @@ class VisitService
                 :visit_date,
 
                 :visit_type,
+
+                :encounter_priority,
 
                 :current_department_id,
 
@@ -433,6 +460,8 @@ class VisitService
             ':visit_date'            => $visit['visit_date'],
 
             ':visit_type'            => $visit['visit_type'],
+
+            ':encounter_priority'    => $visit['encounter_priority'] ?? 'Routine',
 
             ':current_department_id' => $visit['current_department_id'],
 
@@ -485,6 +514,29 @@ class VisitService
                 ?? 'Unable to queue encounter.'
             );
 
+        }
+
+        if (($visit['encounter_priority'] ?? 'Routine') === 'Express') {
+            $expressItemStmt = $this->pdo->query(
+                "SELECT id FROM billable_items
+                 WHERE item_code = 'GEN-CON-EXPRESS-CONSULT' AND is_active = 1
+                 LIMIT 1"
+            );
+            $expressBillableItemId = (int)$expressItemStmt->fetchColumn();
+            if ($expressBillableItemId <= 0) {
+                throw new RuntimeException('Express Consultation billing item is not configured.');
+            }
+
+            $billingResult = $this->billingGateService->ensureBillingRequest(
+                'Express Consultation', $visitId, $visitId,
+                (int)$visit['patient_id'], $createdBy, 'Express Consultation',
+                null, $expressBillableItemId
+            );
+            if (!$billingResult['success']) {
+                throw new RuntimeException(
+                    $billingResult['errors'][0] ?? 'Unable to create Express Consultation billing request.'
+                );
+            }
         }
 
         $this->pdo->commit();
@@ -577,6 +629,11 @@ class VisitService
 
             $errors[] = 'Invalid visit type selected.';
 
+        }
+
+        $priority = (string)($visit['encounter_priority'] ?? 'Routine');
+        if (!in_array($priority, ['Express', 'Urgent', 'Routine'], true)) {
+            $errors[] = 'Invalid encounter priority selected.';
         }
 
         if (
@@ -2022,6 +2079,18 @@ public function canAccessDepartmentWorkspace(
         $dischargeNotes = trim((string)($data['discharge_notes'] ?? ''));
         $followUpInstructions = trim((string)($data['follow_up_instructions'] ?? ''));
         $errors = [];
+
+        if ((string)($visit['encounter_priority'] ?? 'Routine') === 'Express') {
+            $expressStatus = $this->billingGateService->status(
+                'Express Consultation',
+                $visitId,
+                $visitId,
+                $user
+            );
+            if (empty($expressStatus['cleared'])) {
+                $errors[] = 'Express Consultation payment must be cleared by Accounts before completing this encounter.';
+            }
+        }
 
         if ($dischargeDiagnosis === '') {
             $errors[] = 'Discharge diagnosis is required.';
@@ -3492,6 +3561,7 @@ private function appendDepartmentRequestWorklistRowsForSpec(
                 COALESCE(r.updated_at, r.created_at) AS queued_at,
                 v.visit_number,
                 v.visit_status,
+                v.encounter_priority,
                 v.current_department_received_status,
                 v.patient_id,
                 p.hospital_number,

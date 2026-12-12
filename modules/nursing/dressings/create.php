@@ -68,7 +68,7 @@ require __DIR__ . '/../../../layouts/sidebar.php';
             <a class="btn-secondary" href="<?= e(dressingBackToChart((int)$visit['patient_id'])) ?>">Patient Chart</a>
         </div>
     </div>
-    <?php if ($dressingRequest !== null): ?><div class="alert-warning">BIO DRESS billing is cleared. Complete this record to close Dressing Request #<?= (int)$dressingRequestId ?>.</div><?php endif; ?>
+    <?php if ($dressingRequest !== null): ?><div class="alert-warning"><?= e((string)$dressingRequest['item_name']) ?> billing is cleared. Complete this record to close Dressing Request #<?= (int)$dressingRequestId ?>.</div><?php endif; ?>
 
     <?php if (isset($_SESSION['validation_errors'])): ?>
         <div class="alert-danger">

@@ -229,7 +229,8 @@ class PharmacyService
                     (int)$user['id'],
                     'Pharmacy: ' . $prepared['data']['medication_name'] . ' x ' . (string)$prepared['data']['quantity'],
                     $departmentId,
-                    $prepared['data']['suggested_billable_item_ids']
+                    $prepared['data']['suggested_billable_item_ids'],
+                    (float)$prepared['data']['quantity']
                 );
                 if (($billingTask['success'] ?? false) !== true) {
                     $this->rollback();

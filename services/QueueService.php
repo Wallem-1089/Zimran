@@ -331,7 +331,7 @@ class QueueService
                 FROM visit_queue\n
                 WHERE department_id = :department_id\n
                   AND queue_status = 'Waiting'\n
-                ORDER BY position IS NULL, position, queued_at, id\n
+                ORDER BY CASE (SELECT encounter_priority FROM visits WHERE id = visit_queue.visit_id) WHEN 'Express' THEN 0 WHEN 'Urgent' THEN 1 ELSE 2 END, position IS NULL, position, queued_at, id\n
                 LIMIT 1\n
                 FOR UPDATE\n
             ");
@@ -626,7 +626,7 @@ class QueueService
         $stmt = $this->pdo->prepare($this->queueSelect() . "\n
             WHERE q.department_id = :department_id\n
               AND q.queue_status IN (" . implode(',', $placeholders) . ")\n
-            ORDER BY q.position IS NULL, q.position, q.queued_at, q.id\n
+            ORDER BY CASE v.encounter_priority WHEN 'Express' THEN 0 WHEN 'Urgent' THEN 1 ELSE 2 END, q.position IS NULL, q.position, q.queued_at, q.id\n
         ");
 
         $stmt->execute($parameters);
@@ -909,6 +909,7 @@ class QueueService
                 q.*,\n
                 v.visit_number,\n
                 v.visit_status,\n
+                v.encounter_priority,\n
                 v.current_department_received_status,\n
                 v.patient_id,\n
                 p.hospital_number,\n

@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../services/AuditService.php';
 require_once __DIR__ . '/../../services/DiagnosticAttachmentService.php';
 require_once __DIR__ . '/../../services/LaboratoryService.php';
 require_once __DIR__ . '/../../services/LaboratoryResultTemplateService.php';
+require_once __DIR__ . '/../../services/LaboratoryBloodEntryService.php';
 require_once __DIR__ . '/../../services/PatientService.php';
 require_once __DIR__ . '/../../services/PermissionService.php';
 require_once __DIR__ . '/../../services/VisitService.php';
@@ -82,3 +83,5 @@ $diagnosticAttachmentService = new DiagnosticAttachmentService($pdo, $permission
 $laboratoryService = new LaboratoryService($pdo, null, null, $permissionService);
 $laboratoryTablesReady = laboratoryTableExists($pdo, 'laboratory_requests')
     && laboratoryTableExists($pdo, 'laboratory_results');
+$bloodEntryTablesReady = laboratoryTableExists($pdo, 'laboratory_blood_entries');
+$laboratoryBloodEntryService = new LaboratoryBloodEntryService($pdo, $permissionService);

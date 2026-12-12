@@ -119,6 +119,11 @@ $isClosedEncounter = in_array(
     true
 );
 
+$encounterPriority = (string)($visit['encounter_priority'] ?? 'Routine');
+$encounterPriorityLabel = $encounterPriority === 'Express'
+    ? 'Express Consultation'
+    : $encounterPriority;
+
 ?>
 
 <div class="card encounter-header">
@@ -247,6 +252,26 @@ $isClosedEncounter = in_array(
         </div>
 
         <table class="summary-table">
+
+            <tr>
+
+                <th>Encounter Priority</th>
+
+                <td>
+                    <strong><?= e($encounterPriorityLabel) ?></strong>
+                    <?php if ($encounterPriority === 'Express' && is_array($expressConsultationStatus ?? null)): ?>
+                        <small class="<?= !empty($expressConsultationStatus['cleared']) ? 'text-success' : 'text-danger' ?>">
+                            Accounts: <?= e((string)($expressConsultationStatus['label'] ?? 'Awaiting clearance')) ?>
+                        </small>
+                    <?php endif; ?>
+                    <?php if ($encounterPriority === 'Express' && !$isClosedEncounter): ?>
+                        <small class="text-muted">Priority remains active until this encounter is completed.</small>
+                    <?php elseif ($encounterPriority === 'Express' && $isClosedEncounter): ?>
+                        <small class="text-muted">Priority ended when the encounter was completed; normal registration validity applies.</small>
+                    <?php endif; ?>
+                </td>
+
+            </tr>
 
             <tr>
 

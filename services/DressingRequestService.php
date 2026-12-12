@@ -42,9 +42,13 @@ class DressingRequestService
             }
 
             $departmentId = $this->departmentId('Nursing');
-            $billable = $this->pdo->query("SELECT id FROM billable_items WHERE item_code = 'GEN-SRV-BIO-DRESS' AND is_active = 1 LIMIT 1")->fetchColumn();
+            $billableId = (int)($data['billable_item_id'] ?? 0);
+            $billableStmt = $this->pdo->prepare('SELECT id, item_name FROM billable_items
+                WHERE id = :id AND is_active = 1 AND item_type = "Service" AND department_id = :department_id LIMIT 1');
+            $billableStmt->execute([':id' => $billableId, ':department_id' => $departmentId]);
+            $billable = $billableStmt->fetch(PDO::FETCH_ASSOC) ?: null;
             if (!$departmentId || !$billable) {
-                return $this->failure(['The Nursing department or BIO DRESS billable item is not configured.']);
+                return $this->failure(['Select an active Nursing dressing billable item.']);
             }
 
             $this->pdo->beginTransaction();
@@ -54,13 +58,13 @@ class DressingRequestService
             $stmt->execute([
                 ':visit_id' => (int)$visit['id'], ':patient_id' => (int)$visit['patient_id'],
                 ':requested_by' => (int)$user['id'], ':department_id' => $departmentId,
-                ':billable_item_id' => (int)$billable, ':wound_site' => $woundSite,
+                ':billable_item_id' => (int)$billable['id'], ':wound_site' => $woundSite,
                 ':request_notes' => $notes === '' ? null : $notes, ':priority' => $priority,
             ]);
             $requestId = (int)$this->pdo->lastInsertId();
             $billing = $this->billingGateService->ensureBillingRequest(
                 'Dressing', $requestId, (int)$visit['id'], (int)$visit['patient_id'],
-                (int)$user['id'], 'Dressing: ' . $woundSite, $departmentId, (int)$billable
+                (int)$user['id'], 'Dressing: ' . $billable['item_name'] . ' - ' . $woundSite, $departmentId, (int)$billable['id']
             );
             if (($billing['success'] ?? false) !== true) {
                 $this->rollback();
@@ -90,7 +94,8 @@ class DressingRequestService
             bi.item_name, bi.unit_price, CONCAT(u.first_name, " ", u.last_name) AS requested_by_name
             FROM dressing_requests dr INNER JOIN visits v ON v.id=dr.visit_id INNER JOIN patients p ON p.id=dr.patient_id
             INNER JOIN billable_items bi ON bi.id=dr.billable_item_id LEFT JOIN users u ON u.id=dr.requested_by
-            WHERE dr.status <> "Cancelled" ORDER BY FIELD(dr.status,"Pending","In Progress","Completed"), dr.created_at DESC')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            WHERE dr.status NOT IN ("Cancelled", "Completed")
+            ORDER BY FIELD(dr.status,"Pending","In Progress"), dr.created_at DESC')->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
     public function markInProgress(int $id, array $user): array

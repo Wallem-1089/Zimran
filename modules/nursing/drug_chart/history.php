@@ -70,6 +70,8 @@ require __DIR__ . '/../../../layouts/sidebar.php';
                             <th>Medication</th>
                             <th>Prescription</th>
                             <th>Dose</th>
+                            <th>Quantity Given</th>
+                            <th>Quantity Remaining</th>
                             <th>Route</th>
                             <th>Status</th>
                             <th>Administered By</th>
@@ -91,6 +93,8 @@ require __DIR__ . '/../../../layouts/sidebar.php';
                                     <?php endif; ?>
                                 </td>
                                 <td><?= e((string)$record['dose_given']) ?></td>
+                                <td><?= e(number_format((float)($record['quantity_given'] ?? 1), 0)) ?></td>
+                                <td><?= $record['quantity_remaining'] === null ? '-' : e(number_format((float)$record['quantity_remaining'], 0)) ?></td>
                                 <td><?= e((string)($record['route'] ?? '-')) ?></td>
                                 <td><?= e((string)$record['administration_status']) ?></td>
                                 <td><?= e((string)($record['administered_by_name'] ?? '-')) ?></td>

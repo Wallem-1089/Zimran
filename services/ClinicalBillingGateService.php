@@ -21,13 +21,15 @@ class ClinicalBillingGateService
         int $requestedBy,
         string $description,
         ?int $departmentId = null,
-        int|array|null $suggestedBillableItemId = null
+        int|array|null $suggestedBillableItemId = null,
+        float $quantity = 1.0
     ): array {
         if (!$this->tableExists('billing_requests') || $sourceRecordId <= 0 || $visitId <= 0 || $patientId <= 0) {
             return ['success' => true, 'skipped' => true, 'errors' => []];
         }
 
         $suggestedBillableItemIds = self::normalizeBillableItemIds($suggestedBillableItemId);
+        $billingQuantity = $quantity > 0 ? $quantity : 1.0;
         $billableItemValidation = $this->validateBillableItemsForRequest(
             $suggestedBillableItemIds,
             $departmentId,
@@ -51,7 +53,7 @@ class ClinicalBillingGateService
                     requested_by, description, suggested_billable_item_id, quantity, status, created_at, updated_at
                 ) VALUES (
                     :visit_id, :patient_id, :department_id, :source_module, :source_record_id,
-                    :requested_by, :description, :suggested_billable_item_id, 1.00, \'Pending\', NOW(), NOW()
+                    :requested_by, :description, :suggested_billable_item_id, :quantity, \'Pending\', NOW(), NOW()
                 )
             ');
             $stmt->execute([
@@ -63,6 +65,7 @@ class ClinicalBillingGateService
                 ':requested_by' => $requestedBy,
                 ':description' => $description !== '' ? mb_substr($description, 0, 2000) : $sourceModule . ' request',
                 ':suggested_billable_item_id' => $primaryBillableItemId !== null && $primaryBillableItemId > 0 ? $primaryBillableItemId : null,
+                ':quantity' => number_format($billingQuantity, 2, '.', ''),
             ]);
             $requestId = (int)$this->pdo->lastInsertId();
             $autoCharge = $this->billingService->autoChargeBillingRequest($requestId, ['id' => $requestedBy]);
@@ -240,7 +243,9 @@ class ClinicalBillingGateService
             return $this->response(true, 'Super Admin override', true);
         }
 
-        if ($this->isEmergencyEncounter($visitId)) {
+        if ($this->isEmergencyEncounter($visitId)
+            && strcasecmp($sourceModule, 'Express Consultation') !== 0
+        ) {
             return $this->response(true, 'Emergency override - treat before payment', true);
         }
 

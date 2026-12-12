@@ -118,7 +118,12 @@ $canCreateEmergencyEncounterFromGate = !empty($registrationGate['can_create_emer
     && $canUseEmergencyWorkflow;
 $emergencyOnlyEncounter = empty($registrationGate['can_create_encounter'])
     && $canCreateEmergencyEncounterFromGate;
-if (empty($registrationGate['can_create_encounter']) && !$canCreateEmergencyEncounterFromGate) {
+$canCreateExpressEncounter = !$permissionService->hasPermission('create_encounter', $currentUser)
+    ? false
+    : true;
+$registrationPaymentPending = empty($registrationGate['can_create_encounter'])
+    && !$canCreateEmergencyEncounterFromGate;
+if ($registrationPaymentPending && !$canCreateExpressEncounter) {
     $currentUser = $currentUser ?? ($_SESSION['user'] ?? null);
     if (($registrationGate['status'] ?? '') === 'Expired' && $currentUser) {
         $registrationBillingService->ensureRenewalRequest($patientId, $currentUser);
@@ -253,6 +258,14 @@ require_once __DIR__ . '/../../layouts/sidebar.php';
 </div>
 <?php endif; ?>
 
+<?php if ($registrationPaymentPending && $canCreateExpressEncounter): ?>
+<div class="alert-warning">
+    <strong>Registration payment pending.</strong>
+    Only an Express Consultation encounter can be created before the 30-day registration payment is cleared.
+    Accounts clearance of the Express Consultation charge is required before the encounter can be completed.
+</div>
+<?php endif; ?>
+
 <?php if (is_array($activeFamilyCardCoverage)): ?>
 <div class="alert-info">
     <strong>Covered by Family Card.</strong>
@@ -326,6 +339,25 @@ require_once __DIR__ . '/../../layouts/sidebar.php';
 <h2>Encounter Information</h2>
 
 <div class="form-grid">
+
+<div class="form-group">
+
+<label>
+
+Encounter Priority
+
+<span class="required">*</span>
+
+</label>
+
+<?php $selectedPriority = $old['encounter_priority'] ?? 'Routine'; ?>
+<select name="encounter_priority" required>
+    <option value="Routine" <?= $selectedPriority === 'Routine' ? 'selected' : '' ?>>Routine</option>
+    <option value="Urgent" <?= $selectedPriority === 'Urgent' ? 'selected' : '' ?>>Urgent</option>
+    <option value="Express" <?= $selectedPriority === 'Express' ? 'selected' : '' ?>>Express Consultation — ₦20,000 (Accounts clearance required)</option>
+</select>
+
+</div>
 
 <div class="form-group">
 

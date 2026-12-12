@@ -44,12 +44,15 @@ require __DIR__ . '/../../../layouts/sidebar.php';
         <div class="summary-grid">
             <div class="summary-item"><span class="summary-label">Medication</span> <span class="summary-value"><?= e((string)$record['medication_name']) ?></span></div>
             <div class="summary-item"><span class="summary-label">Dose Given</span> <span class="summary-value"><?= e((string)$record['dose_given']) ?></span></div>
+            <div class="summary-item"><span class="summary-label">Quantity Given</span> <span class="summary-value"><?= e(number_format((float)($record['quantity_given'] ?? 1), 0)) ?></span></div>
             <div class="summary-item"><span class="summary-label">Route</span> <span class="summary-value"><?= e((string)($record['route'] ?? '-')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Status</span> <span class="summary-value"><?= e((string)$record['administration_status']) ?></span></div>
             <div class="summary-item"><span class="summary-label">Time</span> <span class="summary-value"><?= e((string)$record['scheduled_time']) ?></span></div>
             <div class="summary-item"><span class="summary-label">Administered By</span> <span class="summary-value"><?= e((string)($record['administered_by_name'] ?? '-')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Prescription Status</span> <span class="summary-value"><?= e((string)($record['prescription_status'] ?? 'Not linked')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Prescribed Dose</span> <span class="summary-value"><?= e((string)($record['prescribed_dosage'] ?? '-')) ?></span></div>
+            <div class="summary-item"><span class="summary-label">Prescribed Quantity</span> <span class="summary-value"><?= e((string)($record['prescribed_quantity'] ?? '-')) ?></span></div>
+            <div class="summary-item"><span class="summary-label">Quantity Remaining</span> <span class="summary-value"><?= $record['quantity_remaining'] === null ? '-' : e(number_format((float)$record['quantity_remaining'], 0)) ?></span></div>
             <div class="summary-item"><span class="summary-label">Prescribed Frequency</span> <span class="summary-value"><?= e((string)($record['prescribed_frequency'] ?? '-')) ?></span></div>
             <div class="summary-item"><span class="summary-label">Prescribed Duration</span> <span class="summary-value"><?= e((string)($record['prescribed_duration'] ?? '-')) ?></span></div>
         </div>

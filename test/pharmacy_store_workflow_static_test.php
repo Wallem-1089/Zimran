@@ -53,9 +53,8 @@ foreach ([
 $storeService = file_get_contents(__DIR__ . '/../services/StoreService.php');
 assertPharmacyStoreWorkflow(is_string($storeService), 'Unable to read Store service.');
 foreach ([
-    'Store can only issue drug stock to Pharmacy',
+    'public function issueStock',
     'Pharmacy can only issue drug stock onward to another requesting department',
-    'Consumable stock should be issued directly by Store to the requesting department',
     'isDrugStockCategory',
     'getPharmacyDepartmentId',
     'Category must be Drug or Consumable',

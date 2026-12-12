@@ -53,6 +53,7 @@ require_once __DIR__ . '/../../services/DressingRecordService.php';
 require_once __DIR__ . '/../../services/DressingRequestService.php';
 require_once __DIR__ . '/../../services/MedicationAdministrationService.php';
 require_once __DIR__ . '/../../services/AdmissionService.php';
+require_once __DIR__ . '/../../services/ClinicalBillingGateService.php';
 
 function workspaceTableExists(PDO $pdo, string $table): bool
 {
@@ -109,6 +110,7 @@ $activeTab = $_GET['tab'] ?? 'overview';
 $visitService = new VisitService($pdo);
 
 $patientService = new PatientService($pdo);
+$clinicalBillingGateService = new ClinicalBillingGateService($pdo);
 
 /*
 |--------------------------------------------------------------------------
@@ -124,6 +126,16 @@ if (!$visit) {
 
     exit('Encounter not found.');
 
+}
+
+$expressConsultationStatus = null;
+if ((string)($visit['encounter_priority'] ?? 'Routine') === 'Express') {
+    $expressConsultationStatus = $clinicalBillingGateService->status(
+        'Express Consultation',
+        (int)$visit['id'],
+        (int)$visit['id'],
+        $currentUser
+    );
 }
 
 $permissionService = new PermissionService($pdo);

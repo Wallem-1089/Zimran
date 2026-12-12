@@ -157,6 +157,15 @@ $priorityBillingQueues = [
         ]),
     ],
     [
+        'label' => 'Express Consultation',
+        'description' => 'Express encounter payments',
+        'pending_count' => accountsClinicalBillingCount($pdo, 'Express Consultation', ['Pending', 'Charged']),
+        'href' => '../billing/billing_requests.php?' . http_build_query([
+            'status' => 'Actionable',
+            'source_module' => 'Express Consultation',
+        ]),
+    ],
+    [
         'label' => 'Emergency Registration',
         'description' => 'Emergency registration payments',
         'pending_count' => accountsPendingRegistrationBillingCount($pdo, 'InitialRegistration', 'Emergency'),

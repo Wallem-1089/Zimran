@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/AuditService.php';
 require_once __DIR__ . '/PermissionService.php';
+require_once __DIR__ . '/ClinicalBillingGateService.php';
 
 class MedicationAdministrationService
 {
@@ -30,7 +31,7 @@ class MedicationAdministrationService
                 $errors[] = 'Patient and encounter do not match.';
             }
 
-            $payload = $this->preparePayload($data, $visit);
+            $payload = $this->preparePayload($data, $visit, $user);
             $errors = array_merge($errors, $payload['errors']);
 
             if ($errors !== []) {
@@ -41,11 +42,11 @@ class MedicationAdministrationService
             $stmt = $this->pdo->prepare('
                 INSERT INTO medication_administration_records (
                     prescription_id, visit_id, patient_id, medication_name,
-                    scheduled_time, dose_given, route, administration_status,
+                    scheduled_time, dose_given, quantity_given, route, administration_status,
                     notes, administered_by
                 ) VALUES (
                     :prescription_id, :visit_id, :patient_id, :medication_name,
-                    :scheduled_time, :dose_given, :route, :administration_status,
+                    :scheduled_time, :dose_given, :quantity_given, :route, :administration_status,
                     :notes, :administered_by
                 )
             ');
@@ -56,6 +57,7 @@ class MedicationAdministrationService
                 ':medication_name' => $payload['data']['medication_name'],
                 ':scheduled_time' => $payload['data']['scheduled_time'],
                 ':dose_given' => $payload['data']['dose_given'],
+                ':quantity_given' => $payload['data']['quantity_given'],
                 ':route' => $payload['data']['route'],
                 ':administration_status' => $payload['data']['administration_status'],
                 ':notes' => $payload['data']['notes'],
@@ -100,7 +102,7 @@ class MedicationAdministrationService
                 $errors[] = 'Patient and encounter do not match.';
             }
 
-            $payload = $this->preparePayload($data, $visit);
+            $payload = $this->preparePayload($data, $visit, $user);
             $errors = array_merge($errors, $payload['errors']);
 
             if ($errors !== []) {
@@ -114,6 +116,7 @@ class MedicationAdministrationService
                     medication_name = :medication_name,
                     scheduled_time = :scheduled_time,
                     dose_given = :dose_given,
+                    quantity_given = :quantity_given,
                     route = :route,
                     administration_status = :administration_status,
                     notes = :notes
@@ -124,6 +127,7 @@ class MedicationAdministrationService
                 ':medication_name' => $payload['data']['medication_name'],
                 ':scheduled_time' => $payload['data']['scheduled_time'],
                 ':dose_given' => $payload['data']['dose_given'],
+                ':quantity_given' => $payload['data']['quantity_given'],
                 ':route' => $payload['data']['route'],
                 ':administration_status' => $payload['data']['administration_status'],
                 ':notes' => $payload['data']['notes'],
@@ -195,6 +199,14 @@ class MedicationAdministrationService
         $stmt = $this->pdo->prepare('
             SELECT p.id, p.medication_name, p.dosage, p.frequency, p.duration,
                    p.quantity, p.status, p.instructions, p.created_at,
+                   COALESCE((SELECT SUM(mar.quantity_given)
+                             FROM medication_administration_records mar
+                             WHERE mar.prescription_id = p.id
+                               AND mar.administration_status = "Given"), 0) AS quantity_administered,
+                   GREATEST(p.quantity - COALESCE((SELECT SUM(mar.quantity_given)
+                             FROM medication_administration_records mar
+                             WHERE mar.prescription_id = p.id
+                               AND mar.administration_status = "Given"), 0), 0) AS quantity_remaining,
                    CONCAT(u.first_name, " ", u.last_name) AS prescribed_by_name
             FROM prescriptions p
             LEFT JOIN users u ON u.id = p.prescribed_by
@@ -207,10 +219,16 @@ class MedicationAdministrationService
             ':visit_id' => (int)$visit['id'],
             ':patient_id' => (int)$visit['patient_id'],
         ]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $prescriptions = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $billingGate = new ClinicalBillingGateService($this->pdo);
+        return array_values(array_filter($prescriptions, function (array $prescription) use ($billingGate, $visit, $user): bool {
+            $status = $billingGate->status('Pharmacy', (int)$prescription['id'], (int)$visit['id'], $user);
+            return ($status['cleared'] ?? false) === true
+                && (float)($prescription['quantity_remaining'] ?? 0) > 0;
+        }));
     }
 
-    private function preparePayload(array $data, array $visit): array
+    private function preparePayload(array $data, array $visit, ?array $user = null): array
     {
         $errors = [];
         $prescriptionId = (int)($data['prescription_id'] ?? 0);
@@ -223,6 +241,35 @@ class MedicationAdministrationService
                 $errors[] = 'Selected prescription does not belong to this encounter.';
             } elseif ((string)$prescription['status'] === 'Cancelled') {
                 $errors[] = 'Cancelled prescriptions cannot be administered.';
+            }
+            if ($prescription !== null) {
+                $billingStatus = (new ClinicalBillingGateService($this->pdo))->status(
+                    'Pharmacy', $prescriptionId, (int)$visit['id'], $user
+                );
+                if (($billingStatus['cleared'] ?? false) !== true) {
+                    $errors[] = 'The linked prescription cannot be used until Accounts clears its billing.';
+                }
+
+                $quantityStmt = $this->pdo->prepare('SELECT COALESCE(SUM(quantity_given), 0)
+                    FROM medication_administration_records
+                    WHERE prescription_id = :prescription_id
+                      AND administration_status = "Given"
+                      AND (:exclude_id_zero = 0 OR id <> :exclude_id)');
+                $quantityStmt->execute([
+                    ':prescription_id' => $prescriptionId,
+                    ':exclude_id_zero' => (int)($data['id'] ?? 0),
+                    ':exclude_id' => (int)($data['id'] ?? 0),
+                ]);
+                $quantityGivenPreviously = (float)$quantityStmt->fetchColumn();
+                $quantityRemaining = max(0.0, (float)$prescription['quantity'] - $quantityGivenPreviously);
+                if ($quantityRemaining <= 0.00001) {
+                    $errors[] = 'The prescribed quantity is finished. Create a new prescription before recording another entry.';
+                } elseif (isset($data['quantity_given']) && is_numeric($data['quantity_given'])
+                    && (float)$data['quantity_given'] > $quantityRemaining
+                ) {
+                    $errors[] = 'Quantity given cannot exceed the remaining prescribed quantity of '
+                        . rtrim(rtrim(number_format($quantityRemaining, 2, '.', ''), '0'), '.') . '.';
+                }
             }
         }
 
@@ -255,6 +302,12 @@ class MedicationAdministrationService
             $errors[] = 'Dose given is too long.';
         }
 
+        $quantityGiven = $data['quantity_given'] ?? null;
+        if ($quantityGiven === null || $quantityGiven === '' || !is_numeric($quantityGiven) || (float)$quantityGiven <= 0) {
+            $errors[] = 'Quantity given must be greater than zero.';
+            $quantityGiven = 1;
+        }
+
         $route = $this->nullableText($data['route'] ?? null);
         if ($route !== null && $this->textLength($route) > 100) {
             $errors[] = 'Route is too long.';
@@ -277,6 +330,7 @@ class MedicationAdministrationService
                 'medication_name' => $medicationName,
                 'scheduled_time' => $scheduledTime,
                 'dose_given' => $doseGiven,
+                'quantity_given' => number_format((float)$quantityGiven, 2, '.', ''),
                 'route' => $route,
                 'administration_status' => $status,
                 'notes' => $notes,
@@ -372,8 +426,19 @@ class MedicationAdministrationService
                    pres.dosage AS prescribed_dosage,
                    pres.frequency AS prescribed_frequency,
                    pres.duration AS prescribed_duration,
+                   pres.quantity AS prescribed_quantity,
                    pres.instructions AS prescribed_instructions,
                    pres.status AS prescription_status,
+                   COALESCE((SELECT SUM(mar2.quantity_given)
+                             FROM medication_administration_records mar2
+                             WHERE mar2.prescription_id = mar.prescription_id
+                               AND mar2.administration_status = "Given"), 0) AS quantity_administered,
+                   CASE WHEN mar.prescription_id IS NULL THEN NULL
+                        ELSE GREATEST(pres.quantity - COALESCE((SELECT SUM(mar3.quantity_given)
+                             FROM medication_administration_records mar3
+                             WHERE mar3.prescription_id = mar.prescription_id
+                               AND mar3.administration_status = "Given"), 0), 0)
+                   END AS quantity_remaining,
                    CONCAT(administered.first_name, " ", administered.last_name) AS administered_by_name
             FROM medication_administration_records mar
             INNER JOIN visits v ON v.id = mar.visit_id
